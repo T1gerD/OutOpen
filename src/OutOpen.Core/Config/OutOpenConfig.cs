@@ -5,7 +5,7 @@ namespace OutOpen.Core.Config;
 /// <summary>OutOpen 的用户配置，以 JSON 保存在本地。</summary>
 public sealed class OutOpenConfig
 {
-    public const int CurrentVersion = 2;
+    public const int CurrentVersion = 3;
 
     public int Version { get; set; } = CurrentVersion;
 
@@ -61,6 +61,9 @@ public sealed class GeneralSettings
 
     /// <summary>启动时扫描监听目录中已存在的文件（默认关闭，避免打扰）。</summary>
     public bool ScanExistingFilesOnStart { get; set; }
+
+    /// <summary>在资源管理器的文件右键菜单里加入「用 OutOpen 打开」（默认开启）。</summary>
+    public bool ExplorerContextMenu { get; set; } = true;
 }
 
 public sealed class SourceSettings
@@ -69,6 +72,9 @@ public sealed class SourceSettings
 
     /// <summary>额外监听的目录（绝对路径或含环境变量的路径）。</summary>
     public List<string> ExtraFolders { get; set; } = [];
+
+    /// <summary>是否监听 Windows 的系统「下载」文件夹（新版 QQ、Telegram 等的默认保存位置）。</summary>
+    public bool WatchDownloadsFolder { get; set; }
 }
 
 public sealed class ExtensionSettings

@@ -13,6 +13,7 @@ public sealed class SettingsViewModel : ObservableObject
     private bool _autoOpenOnArrival;
     private bool _requireSignatureMatch;
     private bool _scanExistingFilesOnStart;
+    private bool _explorerContextMenu;
     private double _stabilitySeconds;
     private int _dedupeWindowSeconds;
     private int _maxFileSizeMb;
@@ -74,6 +75,12 @@ public sealed class SettingsViewModel : ObservableObject
         set => Set(ref _scanExistingFilesOnStart, value);
     }
 
+    public bool ExplorerContextMenu
+    {
+        get => _explorerContextMenu;
+        set => Set(ref _explorerContextMenu, value);
+    }
+
     public double StabilitySeconds
     {
         get => _stabilitySeconds;
@@ -118,6 +125,7 @@ public sealed class SettingsViewModel : ObservableObject
         AutoOpenOnArrival = settings.AutoOpenOnArrival;
         RequireSignatureMatch = settings.RequireSignatureMatch;
         ScanExistingFilesOnStart = settings.ScanExistingFilesOnStart;
+        ExplorerContextMenu = settings.ExplorerContextMenu;
         StabilitySeconds = settings.StabilitySeconds;
         DedupeWindowSeconds = settings.DedupeWindowSeconds;
         MaxFileSizeMb = settings.MaxFileSizeMb;
@@ -135,6 +143,7 @@ public sealed class SettingsViewModel : ObservableObject
         settings.AutoOpenOnArrival = AutoOpenOnArrival;
         settings.RequireSignatureMatch = RequireSignatureMatch;
         settings.ScanExistingFilesOnStart = ScanExistingFilesOnStart;
+        settings.ExplorerContextMenu = ExplorerContextMenu;
         settings.StabilitySeconds = StabilitySeconds;
         settings.DedupeWindowSeconds = DedupeWindowSeconds;
         settings.MaxFileSizeMb = MaxFileSizeMb;
@@ -160,7 +169,8 @@ public sealed class SettingsViewModel : ObservableObject
         _host.SaveConfig();
         _host.ReloadFromDisk();
         Load();
-        Notice = "设置已保存。" + registryMessage;
+        Notice = "设置已保存。" + registryMessage
+            + (_host.IntegrationError is { Length: > 0 } error ? " 右键菜单注册失败：" + error : string.Empty);
     }
 
     private void OpenDataFolder() => OpenFolder(_host.DataDirectory);

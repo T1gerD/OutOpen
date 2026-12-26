@@ -2,6 +2,7 @@ using System.Text;
 using OutOpen.Core.Adapters;
 using OutOpen.Core.Catalog;
 using OutOpen.Core.Config;
+using OutOpen.Core.Integration;
 using OutOpen.Core.Detection;
 using OutOpen.Core.Hosting;
 using OutOpen.Core.Launching;
@@ -39,6 +40,8 @@ internal static class Program
                 "viewers" => ViewersCommand(args.Skip(1).ToArray()),
                 "autostart" => AutoStartCommand(args.Skip(1).ToArray()),
                 "open" => Open(args.Skip(1).ToArray()),
+                "scan" => ScanCommand(args.Skip(1).ToArray()),
+                "integration" => IntegrationCommand(args.Skip(1).ToArray()),
                 _ => Unknown(args[0])
             };
         }
@@ -62,6 +65,8 @@ internal static class Program
         Console.WriteLine("  viewers <扩展名>     查看指定扩展名的关联状态与官方推荐");
         Console.WriteLine("  autostart [on|off]   查看或修改开机自启（写入当前用户启动项）");
         Console.WriteLine("  open <文件>          手动按当前规则打开一个文件（会启动外部程序）");
+        Console.WriteLine("  scan [分钟]          扫描监听目录里最近 N 分钟（默认 10）的文件并按规则打开");
+        Console.WriteLine("  integration [on|off] 查看或开关资源管理器右键菜单「用 OutOpen 打开」");
         Console.WriteLine();
         Console.WriteLine("示例：");
         Console.WriteLine("  outopen check \"C:\\Users\\me\\Downloads\\报告.pdf\"");
@@ -108,14 +113,16 @@ internal static class Program
 
     private static int Sources()
     {
+        using var host = new OutOpenHost();
         Console.WriteLine("来源应用与监听目录（基于当前用户配置）：");
-        foreach (var app in SourceApps.All)
+        foreach (var source in host.GetSources())
         {
+            var app = SourceApps.All.First(a => a.Id == source.Id);
             Console.WriteLine();
             Console.WriteLine($"{app.DisplayName}（{app.Id}，优先级 {app.Priority}）");
             Console.WriteLine("  进程名：" + string.Join(", ", app.ProcessNames));
             Console.WriteLine("  说明：" + app.Notes);
-            var folders = FolderResolver.ResolveFolders(app, null);
+            var folders = source.Folders;
             if (folders.Count == 0)
             {
                 Console.WriteLine("  本机目录：未找到（尚未安装或路径不同）");
@@ -279,6 +286,7 @@ internal static class Program
             Console.WriteLine($"    用途：{recommendation.Purpose}");
             Console.WriteLine($"    介绍：{recommendation.OfficialUrl}");
             Console.WriteLine($"    下载：{recommendation.DownloadUrl}");
+            Console.WriteLine($"    许可证：{recommendation.License}");
             Console.WriteLine($"    来源：{recommendation.SourceNote}（核验 {recommendation.VerifiedAt}）");
         }
 
@@ -310,5 +318,48 @@ internal static class Program
         }
 
         return result.IsOpened ? 0 : 1;
+    }
+
+    private static int ScanCommand(string[] rest)
+    {
+        var minutes = 10;
+        if (rest.Length > 0 && !int.TryParse(rest[0], out minutes))
+        {
+            Console.Error.WriteLine("用法：outopen scan [分钟]");
+            return 2;
+        }
+
+        using var host = new OutOpenHost();
+        host.Start();
+        var count = host.ScanRecent(Math.Clamp(minutes, 1, 1440));
+        host.Stop();
+        Console.WriteLine($"已扫描最近 {minutes} 分钟：派发 {count} 个候选文件（详细结果见日志与界面事件页）。");
+        return 0;
+    }
+
+    private static int IntegrationCommand(string[] rest)
+    {
+        var action = rest.Length == 0 ? "status" : rest[0].ToLowerInvariant();
+        using var host = new OutOpenHost();
+        if (action is "on" or "off")
+        {
+            host.Config.Settings.ExplorerContextMenu = action == "on";
+            host.ConfigStore.Save(host.Config);
+            host.ApplyExplorerIntegration();
+            if (host.IntegrationError is { Length: > 0 } error)
+            {
+                Console.Error.WriteLine("注册失败：" + error);
+                return 1;
+            }
+        }
+        else if (action != "status")
+        {
+            Console.Error.WriteLine("用法：outopen integration [status|on|off]");
+            return 2;
+        }
+
+        Console.WriteLine("资源管理器右键菜单：" + (ExplorerIntegration.IsRegistered() ? "已注册（HKCU\\" + ExplorerIntegration.ContextMenuKeyPath + "）" : "未注册"));
+        Console.WriteLine("配置项 ExplorerContextMenu：" + host.Config.Settings.ExplorerContextMenu);
+        return 0;
     }
 }

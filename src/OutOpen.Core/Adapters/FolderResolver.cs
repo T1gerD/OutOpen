@@ -2,6 +2,7 @@ using System.IO;
 using OutOpen.Core.Catalog;
 using OutOpen.Core.Config;
 using OutOpen.Core.Detection;
+using OutOpen.Core.Integration;
 
 namespace OutOpen.Core.Adapters;
 
@@ -9,12 +10,28 @@ namespace OutOpen.Core.Adapters;
 public static class FolderResolver
 {
     /// <summary>解析某个来源应用应监听的目录列表。</summary>
-    public static IReadOnlyList<string> ResolveFolders(SourceAppDefinition app, SourceSettings? settings)
+    /// <param name="app">来源应用定义。</param>
+    /// <param name="settings">用户对该来源的设置。</param>
+    /// <param name="systemDownloadFolder">系统「下载」文件夹；省略时通过已知文件夹 API 解析（便于测试注入）。</param>
+    public static IReadOnlyList<string> ResolveFolders(
+        SourceAppDefinition app,
+        SourceSettings? settings,
+        string? systemDownloadFolder = null)
     {
         var templates = new List<string>(app.WatchRoots);
         if (settings?.ExtraFolders is { Count: > 0 } extra)
         {
             templates.AddRange(extra);
+        }
+
+        var watchDownloads = settings?.WatchDownloadsFolder ?? app.WatchesSystemDownloads;
+        if (watchDownloads)
+        {
+            var downloads = systemDownloadFolder ?? SystemDownloadFolder.GetPath();
+            if (!string.IsNullOrWhiteSpace(downloads))
+            {
+                templates.Add(downloads);
+            }
         }
 
         var result = new List<string>();
@@ -24,9 +41,12 @@ public static class FolderResolver
         {
             foreach (var folder in ExpandTemplate(template))
             {
-                if (seen.Add(folder))
+                // 统一去掉结尾的反斜杠，避免「用户手填的 C:\Users\me\Downloads\」和系统 KnownFolder
+                // 返回的「C:\Users\me\Downloads」被当成两个目录重复显示与重复监听。
+                var normalized = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+                if (seen.Add(normalized))
                 {
-                    result.Add(folder);
+                    result.Add(normalized);
                 }
             }
         }

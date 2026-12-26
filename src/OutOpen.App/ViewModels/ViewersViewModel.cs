@@ -17,9 +17,18 @@ public sealed record ViewerRow(
     string OfficialUrl,
     string? DownloadUrl,
     string VerifiedAt,
-    bool IsPrimary)
+    bool IsPrimary,
+    string License)
 {
-    public string LinkText => IsPrimary ? "首选推荐 · 打开官方页面" : "打开官方页面";
+    public string LinkText => "打开官方页面";
+
+    public string DownloadVisibility => string.IsNullOrWhiteSpace(DownloadUrl) ? "Collapsed" : "Visible";
+
+    public string BadgeText => IsPrimary ? "★ 首选推荐" : string.Empty;
+
+    public string BadgeVisibility => IsPrimary ? "Visible" : "Collapsed";
+
+    public string LicenseText => string.IsNullOrWhiteSpace(License) ? string.Empty : "许可证：" + License;
 }
 
 public sealed class ViewersViewModel : ObservableObject
@@ -121,7 +130,7 @@ public sealed class ViewersViewModel : ObservableObject
         StatusText = assessment.HasViewer ? "系统已有关联程序" : assessment.StatusText;
         StatusBrush = assessment.HasViewer ? "#16A34A" : "#D97706";
         DetailText = assessment.HasViewer
-            ? $"默认程序：{assessment.DefaultProgramPath}"
+            ? $"系统默认程序：{assessment.DefaultProgramPath}（OutOpen 不会修改它）"
             : "OutOpen 不会自动安装、也不会修改你的默认关联；下面是从官方渠道核验过的可选查看器。";
         if (assessment.SnoozeUntil is { } until)
         {
@@ -130,7 +139,7 @@ public sealed class ViewersViewModel : ObservableObject
         else
         {
             StateText = assessment.Suppressed
-                ? "已隐藏该类型的推荐（可点「恢复推荐」重新显示）"
+                ? "该类型的推荐提醒已关闭（推荐仍显示，可点「恢复推荐」恢复提醒）"
                 : type is null
                     ? string.Empty
                     : $"类型：{type.DisplayName} · {type.MimeType}";
@@ -144,7 +153,8 @@ public sealed class ViewersViewModel : ObservableObject
                 recommendation.OfficialUrl,
                 recommendation.DownloadUrl,
                 recommendation.VerifiedAt,
-                ReferenceEquals(recommendation, assessment.Primary)));
+                ReferenceEquals(recommendation, assessment.Primary),
+                recommendation.License ?? string.Empty));
         }
 
         Notice = string.Empty;

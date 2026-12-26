@@ -11,6 +11,10 @@
                     <CheckBox Content="开机时自动启动（登录后最小化到托盘）" IsChecked="{Binding StartWithWindows}" Margin="0,16,0,0" />
                     <CheckBox Content="关闭窗口时最小化到系统托盘，而不是退出" IsChecked="{Binding MinimizeToTray}" Margin="0,10,0,0" />
                     <CheckBox Content="显示通知气泡" IsChecked="{Binding ShowNotifications}" Margin="0,10,0,0" />
+                    <CheckBox Content="在资源管理器右键菜单里加入「用 OutOpen 打开」（可直接打开任意本地文件）"
+                              IsChecked="{Binding ExplorerContextMenu}" Margin="0,10,0,0" />
+                    <TextBlock Text="只写当前用户注册表（HKCU），不需要管理员权限；取消勾选并保存即可移除。"
+                               Style="{StaticResource Muted}" Margin="24,4,0,0" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
 

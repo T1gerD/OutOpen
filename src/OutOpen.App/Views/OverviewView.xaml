@@ -14,6 +14,8 @@
                                 Style="{StaticResource PrimaryButton}" Margin="0,0,10,0" />
                         <Button Content="手动打开文件…" Command="{Binding OpenFileCommand}"
                                 Style="{StaticResource PrimaryButton}" Margin="0,0,10,0" />
+                        <Button Content="扫描最近 10 分钟的文件" Command="{Binding ScanRecentCommand}"
+                                Style="{StaticResource SecondaryButton}" Margin="0,0,10,0" />
                         <Button Content="打开日志" Command="{Binding OpenLogsCommand}"
                                 Style="{StaticResource SecondaryButton}" Margin="0,0,10,0" />
                         <Button Content="数据目录" Command="{Binding OpenDataFolderCommand}"

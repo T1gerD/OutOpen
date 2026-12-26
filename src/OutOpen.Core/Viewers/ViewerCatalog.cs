@@ -31,6 +31,9 @@ public sealed class ViewerCatalogEntry
     /// <summary>数值越小越优先。</summary>
     public int Priority { get; set; } = 50;
 
+    /// <summary>许可证与收费说明，例如 "GPL-3.0 · 开源免费"。</summary>
+    public string? License { get; set; }
+
     public bool Enabled { get; set; } = true;
 
     public ViewerRecommendation ToRecommendation() => new(
@@ -42,7 +45,8 @@ public sealed class ViewerCatalogEntry
         VerifiedAt,
         SourceNote,
         Priority,
-        Extensions);
+        Extensions,
+        License);
 
     public bool Supports(string extension) =>
         Extensions.Any(e => string.Equals(e, extension, StringComparison.OrdinalIgnoreCase));
@@ -51,9 +55,9 @@ public sealed class ViewerCatalogEntry
 /// <summary>本地查看器推荐库（JSON）。</summary>
 public sealed class ViewerCatalog
 {
-    public int Version { get; set; } = 1;
+    public int Version { get; set; } = 2;
 
-    public string VerifiedAt { get; set; } = "2026-11-22";
+    public string VerifiedAt { get; set; } = "2026-12-26";
 
     public List<ViewerCatalogEntry> Entries { get; set; } = [];
 
@@ -68,27 +72,79 @@ public sealed class ViewerCatalog
             .ToList();
     }
 
-    /// <summary>内置推荐库。链接于 2026-11-22 逐条访问核验（HTTP 200）。</summary>
+    /// <summary>
+    /// 内置推荐库（v2，2026-12-26）。排序原则：先免费/开源、口碑好的，再考虑系统自带或其他免费替代；
+    /// 不收录订阅制或必须付费激活的软件。
+    /// </summary>
     public static ViewerCatalog CreateDefault()
     {
-        const string verified = "2026-11-22";
+        const string verified = "2026-12-26";
         const string official = "官方产品页";
 
         return new ViewerCatalog
         {
-            Version = 1,
+            Version = 2,
             VerifiedAt = verified,
             Entries =
             [
                 new ViewerCatalogEntry
                 {
-                    Id = "maxink",
-                    Name = "MaxInk",
+                    Id = "sumatrapdf",
+                    Name = "SumatraPDF",
+                    Extensions = [".pdf"],
+                    Purpose = "启动最快的 PDF 阅读器之一，体积只有几 MB，也支持 EPUB/MOBI/CBZ。",
+                    OfficialUrl = "https://www.sumatrapdfreader.org/download-free-pdf-viewer",
+                    SourceNote = official,
+                    License = "GPL-3.0 · 开源免费",
+                    VerifiedAt = verified,
+                    Priority = 10
+                },
+                new ViewerCatalogEntry
+                {
+                    Id = "pdfgear",
+                    Name = "PDFgear",
+                    Extensions = [".pdf"],
+                    Purpose = "完全免费的 PDF 阅读与编辑工具（阅读、批注、转换、签名），个人和商用都免费。",
+                    OfficialUrl = "https://www.pdfgear.com/",
+                    SourceNote = official,
+                    License = "专有 · 个人与商用均免费",
+                    VerifiedAt = verified,
+                    Priority = 20
+                },
+                new ViewerCatalogEntry
+                {
+                    Id = "libreoffice",
+                    Name = "LibreOffice",
+                    Extensions = [".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".odt", ".ods", ".odp"],
+                    Purpose = "最成熟的开源办公套件，完整兼容 Word / Excel / PowerPoint 格式，完全免费。",
+                    OfficialUrl = "https://www.libreoffice.org/download/download-libreoffice/",
+                    SourceNote = official,
+                    License = "MPL-2.0 · 开源免费",
+                    VerifiedAt = verified,
+                    Priority = 10
+                },
+                new ViewerCatalogEntry
+                {
+                    Id = "onlyoffice-desktop",
+                    Name = "ONLYOFFICE Desktop Editors",
+                    Extensions = [".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".odt", ".ods", ".odp"],
+                    Purpose = "界面接近 Office 的免费桌面办公套件，对 docx/xlsx/pptx 兼容性好。",
+                    OfficialUrl = "https://www.onlyoffice.com/download-desktop.aspx",
+                    SourceNote = official,
+                    License = "AGPL-3.0 · 社区版免费开源",
+                    VerifiedAt = verified,
+                    Priority = 20
+                },
+                new ViewerCatalogEntry
+                {
+                    Id = "marktext",
+                    Name = "MarkText",
                     Extensions = [".md", ".markdown"],
-                    Purpose = "轻量原生 Markdown 读写器，Windows 10/11 x64 安装包约 15 MB。",
-                    OfficialUrl = "https://www.runxun.com/ai/tools/maxink",
-                    DownloadUrl = "https://www.runxun.com/ai/tools/maxink/download",
-                    SourceNote = official + "（润迅）；Windows 版已使用 Certum 数字签名",
+                    Purpose = "简洁的所见即所得 Markdown 编辑器，支持表格、图表与导出 PDF/HTML。",
+                    OfficialUrl = "https://github.com/marktext/marktext",
+                    DownloadUrl = "https://github.com/marktext/marktext/releases/latest",
+                    SourceNote = official + "（开源）",
+                    License = "MIT · 开源免费",
                     VerifiedAt = verified,
                     Priority = 10
                 },
@@ -97,108 +153,107 @@ public sealed class ViewerCatalog
                     Id = "obsidian",
                     Name = "Obsidian",
                     Extensions = [".md", ".markdown"],
-                    Purpose = "基于本地文件夹的 Markdown 笔记工具，支持双链与插件。",
+                    Purpose = "本地 Markdown 笔记工具，阅读与双链体验出色；个人使用免费。",
                     OfficialUrl = "https://obsidian.md/download",
                     SourceNote = official,
+                    License = "专有 · 个人免费，非开源",
                     VerifiedAt = verified,
                     Priority = 20
                 },
                 new ViewerCatalogEntry
                 {
-                    Id = "vscode",
-                    Name = "Visual Studio Code",
-                    Extensions = [".md", ".markdown", ".txt", ".json", ".csv"],
-                    Purpose = "代码编辑器，内置 Markdown 预览，适合技术文档。",
-                    OfficialUrl = "https://code.visualstudio.com/Download",
-                    SourceNote = official,
+                    Id = "zettlr",
+                    Name = "Zettlr",
+                    Extensions = [".md", ".markdown"],
+                    Purpose = "面向写作与学术场景的开源 Markdown 编辑器，支持 LaTeX 与引用管理。",
+                    OfficialUrl = "https://www.zettlr.com/download",
+                    SourceNote = official + "（开源）",
+                    License = "GPL-3.0 · 开源免费",
                     VerifiedAt = verified,
                     Priority = 30
-                },
-                new ViewerCatalogEntry
-                {
-                    Id = "adobe-acrobat-reader",
-                    Name = "Adobe Acrobat Reader",
-                    Extensions = [".pdf"],
-                    Purpose = "PDF 阅读、批注与表单填写。",
-                    OfficialUrl = "https://get.adobe.com/reader/",
-                    SourceNote = official,
-                    VerifiedAt = verified,
-                    Priority = 10
-                },
-                new ViewerCatalogEntry
-                {
-                    Id = "sumatrapdf",
-                    Name = "SumatraPDF",
-                    Extensions = [".pdf"],
-                    Purpose = "体积小、启动快的开源 PDF / 电子书阅读器。",
-                    OfficialUrl = "https://www.sumatrapdfreader.org/download-free-pdf-viewer",
-                    SourceNote = official + "（开源）",
-                    VerifiedAt = verified,
-                    Priority = 20
-                },
-                new ViewerCatalogEntry
-                {
-                    Id = "wps",
-                    Name = "WPS Office",
-                    Extensions = [".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".csv"],
-                    Purpose = "国产办公套件，兼容 Microsoft Office 格式。",
-                    OfficialUrl = "https://www.wps.cn/",
-                    SourceNote = official,
-                    VerifiedAt = verified,
-                    Priority = 10
-                },
-                new ViewerCatalogEntry
-                {
-                    Id = "libreoffice",
-                    Name = "LibreOffice",
-                    Extensions = [".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".csv"],
-                    Purpose = "开源办公套件，支持 OOXML 与旧版 Office 格式。",
-                    OfficialUrl = "https://www.libreoffice.org/download/download-libreoffice/",
-                    SourceNote = official + "（开源）",
-                    VerifiedAt = verified,
-                    Priority = 20
                 },
                 new ViewerCatalogEntry
                 {
                     Id = "7zip",
                     Name = "7-Zip",
                     Extensions = [".zip", ".7z", ".rar"],
-                    Purpose = "开源压缩包管理器，支持 ZIP / 7z / RAR 解压。",
+                    Purpose = "经典开源压缩包管理器，体积小、无广告，支持 ZIP / 7z / RAR 解压。",
                     OfficialUrl = "https://www.7-zip.org/download.html",
-                    SourceNote = official + "（开源）",
+                    SourceNote = official,
+                    License = "LGPL-2.1 · 开源免费",
                     VerifiedAt = verified,
                     Priority = 10
                 },
                 new ViewerCatalogEntry
                 {
-                    Id = "winrar",
-                    Name = "WinRAR",
-                    Extensions = [".rar", ".zip"],
-                    Purpose = "支持 RAR 的压缩包管理器（共享软件）。",
-                    OfficialUrl = "https://www.rarlab.com/download.htm",
-                    SourceNote = official,
+                    Id = "nanazip",
+                    Name = "NanaZip",
+                    Extensions = [".zip", ".7z", ".rar"],
+                    Purpose = "基于 7-Zip 内核的现代开源压缩工具，深度集成 Windows 11 右键菜单。",
+                    OfficialUrl = "https://github.com/M2Team/NanaZip",
+                    DownloadUrl = "https://github.com/M2Team/NanaZip/releases/latest",
+                    SourceNote = official + "（开源）",
+                    License = "MIT · 开源免费",
                     VerifiedAt = verified,
                     Priority = 20
+                },
+                new ViewerCatalogEntry
+                {
+                    Id = "peazip",
+                    Name = "PeaZip",
+                    Extensions = [".zip", ".7z", ".rar", ".tar"],
+                    Purpose = "支持 200 多种格式的开源压缩包管理器，界面友好。",
+                    OfficialUrl = "https://peazip.github.io/",
+                    SourceNote = official,
+                    License = "LGPL-3.0 · 开源免费",
+                    VerifiedAt = verified,
+                    Priority = 30
+                },
+                new ViewerCatalogEntry
+                {
+                    Id = "imageglass",
+                    Name = "ImageGlass",
+                    Extensions = [".jpg", ".jpeg", ".png", ".gif"],
+                    Purpose = "轻量开源图片查看器，支持 WebP/GIF/SVG/HEIC 等格式。",
+                    OfficialUrl = "https://imageglass.org/download",
+                    SourceNote = official,
+                    License = "GPL-3.0 · 开源免费",
+                    VerifiedAt = verified,
+                    Priority = 10
                 },
                 new ViewerCatalogEntry
                 {
                     Id = "windows-photos",
                     Name = "Windows 照片",
                     Extensions = [".jpg", ".jpeg", ".png", ".gif"],
-                    Purpose = "Windows 自带图片查看器，Microsoft Store 官方分发。",
+                    Purpose = "系统自带的图片查看器，无需安装；不支持 WebP/HEIC 以外的部分格式。",
                     OfficialUrl = "https://apps.microsoft.com/detail/9wzdncrfjbh4",
                     SourceNote = "Microsoft Store 官方页面",
+                    License = "系统自带 · 免费",
                     VerifiedAt = verified,
-                    Priority = 10
+                    Priority = 20
                 },
                 new ViewerCatalogEntry
                 {
                     Id = "notepad-plus-plus",
                     Name = "Notepad++",
                     Extensions = [".txt", ".md", ".csv"],
-                    Purpose = "Windows 平台的轻量文本编辑器。",
+                    Purpose = "Windows 上口碑最好的免费文本编辑器之一，启动快、支持列编辑与宏。",
                     OfficialUrl = "https://notepad-plus-plus.org/downloads/",
                     SourceNote = official + "（开源）",
+                    License = "GPL-3.0 · 开源免费",
+                    VerifiedAt = verified,
+                    Priority = 10
+                },
+                new ViewerCatalogEntry
+                {
+                    Id = "vscode",
+                    Name = "Visual Studio Code",
+                    Extensions = [".md", ".markdown", ".txt", ".json", ".csv"],
+                    Purpose = "免费编辑器，内置 Markdown 预览，适合技术文档与代码文件。",
+                    OfficialUrl = "https://code.visualstudio.com/Download",
+                    SourceNote = official,
+                    License = "MIT · 免费（Microsoft 品牌版）",
                     VerifiedAt = verified,
                     Priority = 20
                 }
@@ -243,6 +298,14 @@ public sealed class ViewerCatalogStore
             if (catalog is null || catalog.Entries.Count == 0)
             {
                 return ViewerCatalog.CreateDefault();
+            }
+
+            if (catalog.Version < ViewerCatalog.CreateDefault().Version)
+            {
+                // 旧版推荐库包含订阅制/不一定免费的软件，升级后整体替换为新的免费开源优先清单。
+                var upgraded = ViewerCatalog.CreateDefault();
+                Save(upgraded);
+                return upgraded;
             }
 
             return catalog;

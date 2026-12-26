@@ -45,11 +45,11 @@ public sealed class ViewerAdvisor
         var snoozeUntil = state?.SnoozeUntil;
         var suppressed = state?.Ignored == true || (snoozeUntil is { } until && until > now);
 
-        var needsRecommendation = status is ViewerStatusKind.NoAssociation or ViewerStatusKind.BrokenAssociation;
         ViewerRecommendation? primary = null;
         IReadOnlyList<ViewerRecommendation> alternatives;
 
-        if (needsRecommendation && !suppressed && recommendations.Count > 0)
+        // 首选推荐始终给出：即使系统已有默认程序，普通用户也需要知道更顺手的免费/开源替代。
+        if (recommendations.Count > 0)
         {
             primary = recommendations[0];
             alternatives = recommendations.Skip(1).ToList();

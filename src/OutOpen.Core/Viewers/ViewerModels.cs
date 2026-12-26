@@ -26,7 +26,8 @@ public sealed record ViewerRecommendation(
     string VerifiedAt,
     string? SourceNote,
     int Priority,
-    IReadOnlyList<string> Extensions);
+    IReadOnlyList<string> Extensions,
+    string? License = null);
 
 /// <summary>某个扩展名的查看器评估结果。</summary>
 public sealed record ViewerAssessment(

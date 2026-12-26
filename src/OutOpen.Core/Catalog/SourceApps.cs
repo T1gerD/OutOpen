@@ -10,6 +10,7 @@ namespace OutOpen.Core.Catalog;
 /// <param name="Notes">兼容性说明。</param>
 /// <param name="EnabledByDefault">默认是否开启接管。</param>
 /// <param name="VerificationStatus">本机/文档验证状态。</param>
+/// <param name="WatchesSystemDownloads">是否监听 Windows 的系统「下载」文件夹（新版 QQ / Telegram 默认保存位置）。</param>
 public sealed record SourceAppDefinition(
     string Id,
     string DisplayName,
@@ -19,7 +20,8 @@ public sealed record SourceAppDefinition(
     IReadOnlyList<string> ExcludedSegments,
     string Notes,
     bool EnabledByDefault,
-    string VerificationStatus);
+    string VerificationStatus,
+    bool WatchesSystemDownloads = false);
 
 /// <summary>目标应用清单（与产品计划书 2.2 对应）。</summary>
 public static class SourceApps
@@ -50,9 +52,10 @@ public static class SourceApps
                 @"%USERPROFILE%\Documents\Tencent Files\*\FileRecv"
             ],
             ["\\Thumb\\", "\\nt_temp\\", "\\Cache\\", "\\Emoji\\", "\\avatar\\", "\\dataline\\", ".thumb", ".tmp"],
-            "监听 QQ NT 文件缓存目录；QQ 不同版本缓存布局不同，可在设置中补充监听目录。",
+            "监听 QQ NT 文件缓存目录，以及新版 QQ 默认保存文件的系统「下载」文件夹；可在来源页关闭或追加目录。",
             true,
-            "本机已验证 nt_qq\\nt_data\\File 目录存在（仅有缩略图缓存），接收文件落盘未验证"),
+            "本机已验证 nt_qq\\nt_data\\File 目录存在；新版 QQ 把接收文件保存到系统「下载」文件夹（2026-12-26 反馈）",
+            true),
 
         new(
             "dingtalk",
@@ -177,9 +180,10 @@ public static class SourceApps
             [],
             [],
             [],
-            "Telegram 默认把文件下载到用户下载目录，没有稳定的应用内缓存路径，暂不支持自动识别。",
+            "Telegram 默认把文件下载到系统「下载」文件夹，没有应用内缓存目录；开启后监听该文件夹。",
             false,
-            "不支持自动识别")
+            "按默认下载目录识别，未在真机验证",
+            true)
     ];
 
     public static SourceAppDefinition? Find(string id)

@@ -26,6 +26,7 @@ public sealed class OverviewViewModel : ObservableObject
         OpenLogsCommand = new RelayCommand(OpenLogs);
         OpenDataFolderCommand = new RelayCommand(() => OpenFolder(_host.DataDirectory));
         OpenFileCommand = new RelayCommand(OpenFile);
+        ScanRecentCommand = new RelayCommand(ScanRecent);
         Refresh();
     }
 
@@ -38,6 +39,8 @@ public sealed class OverviewViewModel : ObservableObject
     public RelayCommand OpenDataFolderCommand { get; }
 
     public RelayCommand OpenFileCommand { get; }
+
+    public RelayCommand ScanRecentCommand { get; }
 
     public string StatusHeadline
     {
@@ -132,6 +135,17 @@ public sealed class OverviewViewModel : ObservableObject
     }
 
     private void OpenLogs() => OpenFolder(_host.LogDirectory);
+
+    private void ScanRecent()
+    {
+        var count = _host.ScanRecent(10);
+        MessageBox.Show(
+            $"已重新扫描监听目录里最近 10 分钟修改过的文件：派发 {count} 个候选文件。\n处理结果（已打开 / 校验未通过 / 重复忽略等）会显示在「事件日志」里。",
+            "OutOpen",
+            MessageBoxButton.OK,
+            MessageBoxImage.Information);
+        Refresh();
+    }
 
     private static void OpenFolder(string path)
     {

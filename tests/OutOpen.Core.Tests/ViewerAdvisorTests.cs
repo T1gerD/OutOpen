@@ -10,7 +10,7 @@ public class ViewerAdvisorTests
         new(resolver, ViewerCatalog.CreateDefault());
 
     [Fact]
-    public void Missing_association_recommends_maxink_for_markdown()
+    public void Missing_association_recommends_marktext_for_markdown()
     {
         var resolver = new FakeResolver
         {
@@ -24,13 +24,14 @@ public class ViewerAdvisorTests
         Assert.False(assessment.HasViewer);
         Assert.Equal(ViewerStatusKind.NoAssociation, assessment.Status);
         Assert.NotNull(assessment.Primary);
-        Assert.Equal("maxink", assessment.Primary!.Id);
-        Assert.Contains("maxink", assessment.Primary.DownloadUrl!, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("marktext", assessment.Primary!.Id);
+        Assert.Contains("MIT", assessment.Primary.License!, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("marktext", assessment.Primary.DownloadUrl!, StringComparison.OrdinalIgnoreCase);
         Assert.Contains(assessment.AllRecommendations, r => r.Id == "obsidian");
     }
 
     [Fact]
-    public void Available_viewer_means_no_primary_recommendation()
+    public void Available_viewer_still_shows_primary_recommendation()
     {
         var resolver = new FakeResolver();
         var advisor = Create(resolver);
@@ -40,7 +41,8 @@ public class ViewerAdvisorTests
 
         Assert.True(assessment.HasViewer);
         Assert.Equal(ViewerStatusKind.Available, assessment.Status);
-        Assert.Null(assessment.Primary);
+        Assert.NotNull(assessment.Primary);
+        Assert.Equal("sumatrapdf", assessment.Primary!.Id);
         Assert.NotEmpty(assessment.Alternatives);
     }
 
@@ -74,7 +76,8 @@ public class ViewerAdvisorTests
         var assessment = advisor.Assess(config, ".md");
 
         Assert.True(assessment.Suppressed);
-        Assert.Null(assessment.Primary);
+        // 关闭提醒不再隐藏推荐：首选条目仍然给出，只是不再主动提醒。
+        Assert.NotNull(assessment.Primary);
     }
 
     [Fact]

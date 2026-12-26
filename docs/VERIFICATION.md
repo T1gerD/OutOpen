@@ -215,6 +215,31 @@ MaxInk 被拉起并打开该文件；概览页「处理记录」+1，事件页�
    `12:21:14.160 [pipeline] 已打开：quark %USERPROFILE%\Documents\QuarkCustom\OutOpen-big-archive-check2.zip（pid 20344，系统默认程序）`
    Bandizip 实际启动；事件页截图见 `docs/screenshots/32-cloud-archive.png`。
 
+## 6.7 QQ 系统下载目录 / 右键打开本地文件 / 推荐库改版（0.2.0）
+
+本机环境：Windows 10 19045，QQ NT 9.9.38-55123（安装目录 `C:\Program Files\Tencent\QQNT`），OutOpen 0.2.0。
+
+**根因**：QQ 更新后把接收文件保存到系统「下载」文件夹（`%USERPROFILE%\Downloads`），不再放进旧目录 `Documents\Tencent Files\*\nt_qq\nt_data\File`；OutOpen 旧版只监听后者。检查 QQ 目录发现 `nt_data` 下只有 File/FileRecv 等旧目录，`UserDataInfo\qq` 下的下载路径配置未设置（沿用系统下载目录）。
+
+**修复**
+
+1. `SourceAppDefinition.WatchesSystemDownloads`（QQ、Telegram 为 true）；`SourceSettings.WatchDownloadsFolder` 默认继承来源定义；`FolderResolver.ResolveFolders` 通过 `SystemDownloadFolder.GetPath()`（`SHGetKnownFolderPath(FOLDERID_Downloads)`）追加系统下载文件夹，并对目录做去重（去掉结尾反斜杠）。
+2. `OutOpenConfig.CurrentVersion = 3`：旧配置迁移时对 `WatchesSystemDownloads=true` 且用户未显式设置的应用写入 `watchDownloadsFolder = true`（微信保持 false）。
+3. `OutOpenHost`：运行中保存设置新增监听目录会立刻补扫该目录最近 30 分钟（上限 20 个）；`ScanRecent(minutes)` 变为 public；概览页新增「扫描最近 10 分钟的文件」按钮；命令行新增 `outopen scan [分钟]`。
+4. 右键菜单：`ExplorerIntegration` 写 `HKCU\Software\Classes\*\shell\OutOpen`（默认值「用 OutOpen 打开」、`Icon`、`command` = `"OutOpen.exe" --open "%1"`）和 `HKCU\Software\Classes\Applications\OutOpen.exe\shell\open\command`，默认开启（设置 → 启动与后台 可关；仅写 HKCU）。主程序 `--open <文件>`：已有实例时通过 `InstanceChannel`（命名管道 `OutOpen.Commands.v1`，CurrentUserOnly）转发给常驻实例，自己立即退出；常驻实例调用 `HandleManual`（来源 manual）。
+5. 推荐库 v2（`ViewerCatalog.Version = 2`，旧文件自动替换）：首选全部为免费开源——pdf→SumatraPDF(GPL-3.0)，docx→LibreOffice(MPL-2.0)，md→MarkText(MIT)，zip→7-Zip(LGPL-2.1)，png→ImageGlass(GPL-3.0)；备选只保留免费档（PDFgear、ONLYOFFICE、Obsidian 个人免费、Zettlr、NanoZip、PeaZip、Windows 照片、VS Code）。展示 License，第一项标「★ 首选推荐」，无论系统是否已有关联；已移除 Adobe/WPS/WinRAR/MaxInk。官方入口核验日期 2026-12-26（HTTP 200；PDFgear 的 /download.htm 404 已改为只给官网首页）。
+
+**验证记录（2026-12-26）**
+
+- `dotnet build OutOpen.sln`：0 警告 0 错误；`dotnet test`：**102 通过，0 失败**（新增 10 个测试：QQ 下载目录解析/关闭/迁移、推荐首选与许可证、v1 推荐库替换、右键命令格式、命名管道往返与无监听）。
+- 静默卸载 0.1.5 → 安装 0.2.0 成功（exit 0）；启动后 `config.json` 为 `version=3`、`sources.qq.watchDownloadsFolder=true`，`viewer-catalog.json` 为 `version=2` 且不含 adobe。
+- `outopen sources`：QQ 监听目录 = `...\Tencent Files\3350202397\nt_qq\nt_data\File` 与 `C:\Users\33502\Downloads`（用户旧配置里手填的 Downloads 已被去重）。
+- **QQ 下载 PDF/Word 实测**：在 `C:\Users\33502\Downloads` 新建 `OutOpen-QQ-下载目录验证-20261226.docx`（合法 OOXML，960 字节）→ 日志 17:29:07 `[pipeline] 已打开：qq %USERPROFILE%\Downloads\OutOpen-QQ-下载目录验证-***.docx（pid 26432，系统默认程序）`；`outopen check` 显示「查看器：Available — 已关联默认程序：Word；首选推荐 LibreOffice」。
+- **监听目录之外的本地文件**：`C:\Users\33502\Documents\OutOpen-本地发出文件验证-20261226.txt` 通过 `OutOpen.exe --open "<路径>"` 打开 → launcher 8 秒内以 exit 0 退出、GUI 保持单实例；日志 17:29:25 `[pipeline] 已打开：manual %USERPROFILE%\Documents\OutOpen-本地发出文件验证-***.txt（pid 4788，系统默认程序）`。
+- 注册表（.NET Registry 直读，避免 PowerShell 通配符扫 Classes）：`HKCU\Software\Classes\*\shell\OutOpen\command` = `"C:\Users\33502\AppData\Local\Programs\OutOpen\OutOpen.exe" --open "%1"`；`HKCU\Software\Classes\Applications\OutOpen.exe\shell\open\command` 同。
+- UI 截图：`docs/screenshots/33-sources-0.2.0.png`（QQ 监听两条目录）、`34-viewers-0.2.0.png`（首选 SumatraPDF + 许可证）、`35-overview-0.2.0.png`（新增扫描按钮）。
+- 注意：点击 QQ 内「预览/腾讯文档」属于 QQ 进程内部行为，OutOpen 不注入进程，仍不拦截；右键「用 OutOpen 打开」/`--open` 只影响经它发起的打开，不改变双击的默认关联。
+
 ## 7. 13 条验收对照
 
 | # | 计划书验收项 | 状态 | 证据 |

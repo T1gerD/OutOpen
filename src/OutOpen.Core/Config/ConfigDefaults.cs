@@ -19,7 +19,11 @@ public static class ConfigDefaults
 
         foreach (var app in Catalog.SourceApps.All)
         {
-            config.Sources[app.Id] = new SourceSettings { Enabled = app.EnabledByDefault };
+            config.Sources[app.Id] = new SourceSettings
+            {
+                Enabled = app.EnabledByDefault,
+                WatchDownloadsFolder = app.WatchesSystemDownloads
+            };
         }
 
         foreach (var type in Catalog.SupportedTypes.All)

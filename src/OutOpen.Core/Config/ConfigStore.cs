@@ -72,6 +72,7 @@ public sealed class ConfigStore
     public static bool Normalize(OutOpenConfig config)
     {
         var changed = false;
+        var upgradingToV3 = config.Version < 3;
 
         // v2：压缩包默认改为外部打开（此前为跳过），旧配置同步迁移一次。
         if (config.Version < 2 && config.Extensions is not null)
@@ -106,13 +107,28 @@ public sealed class ConfigStore
         {
             if (!config.Sources.ContainsKey(definition.Id))
             {
-                config.Sources[definition.Id] = new SourceSettings { Enabled = definition.EnabledByDefault };
+                config.Sources[definition.Id] = new SourceSettings
+                {
+                    Enabled = definition.EnabledByDefault,
+                    WatchDownloadsFolder = definition.WatchesSystemDownloads
+                };
                 changed = true;
             }
-            else if (config.Sources[definition.Id].ExtraFolders is null)
+            else
             {
-                config.Sources[definition.Id].ExtraFolders = [];
-                changed = true;
+                var source = config.Sources[definition.Id];
+                if (source.ExtraFolders is null)
+                {
+                    source.ExtraFolders = [];
+                    changed = true;
+                }
+
+                // v3：新版 QQ / Telegram 默认把文件保存到系统「下载」文件夹，旧配置自动加入监听一次。
+                if (upgradingToV3 && definition.WatchesSystemDownloads && !source.WatchDownloadsFolder)
+                {
+                    source.WatchDownloadsFolder = true;
+                    changed = true;
+                }
             }
         }
 

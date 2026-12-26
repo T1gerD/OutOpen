@@ -132,7 +132,7 @@ public class InterceptPipelineTests
 
         Assert.Equal(InterceptStatus.ViewerMissing, result.Status);
         Assert.NotNull(result.Viewer);
-        Assert.Equal("maxink", result.Viewer!.Primary?.Id);
+        Assert.Equal("marktext", result.Viewer!.Primary?.Id);
         Assert.Empty(launcher.Calls);
     }
 

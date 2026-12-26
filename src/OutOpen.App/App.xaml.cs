@@ -25,6 +25,7 @@ public partial class App : Application
     private MainViewModel? _viewModel;
     private MainWindow? _window;
     private TrayIcon? _tray;
+    private InstanceChannel? _commandChannel;
     private bool _ownsMutex;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -43,9 +44,23 @@ public partial class App : Application
             return;
         }
 
+        // 资源管理器右键菜单 / 打开方式：`OutOpen.exe --open "文件"`。
+        var openPath = GetOpenArgument(e.Args);
+
         _mutex = new Mutex(initiallyOwned: true, MutexName, out var createdNew);
         if (!createdNew)
         {
+            if (openPath is not null)
+            {
+                // 已有实例：把文件路径交给它处理，自己直接退出（不抢焦点、不弹「已在运行」）。
+                using var channel = new InstanceChannel();
+                if (channel.TrySend(openPath, TimeSpan.FromSeconds(5)))
+                {
+                    Shutdown();
+                    return;
+                }
+            }
+
             MessageBox.Show(
                 "OutOpen 已经在运行了。可以在任务栏托盘里找到它。",
                 "OutOpen",
@@ -78,6 +93,14 @@ public partial class App : Application
 
             _tray = new TrayIcon(_viewModel, _host, _window, showBalloon: startHidden);
             StartExitListener();
+
+            _commandChannel = new InstanceChannel();
+            _commandChannel.StartServer(OnCommandReceived);
+
+            if (openPath is not null)
+            {
+                HandleOpenFromOutside(openPath);
+            }
         }
         catch (Exception ex)
         {
@@ -93,6 +116,8 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _commandChannel?.Dispose();
+        _commandChannel = null;
         _tray?.Dispose();
 
         try
@@ -152,6 +177,49 @@ public partial class App : Application
             Name = "OutOpen.ExitListener"
         };
         listener.Start();
+    }
+
+    private static string? GetOpenArgument(string[] args)
+    {
+        for (var i = 0; i < args.Length; i++)
+        {
+            if (string.Equals(args[i], "--open", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+            {
+                return args[i + 1];
+            }
+        }
+
+        return null;
+    }
+
+    private void OnCommandReceived(string argument)
+    {
+        // 命名管道回调在后台线程；文件处理与提示统一回到 UI 线程。
+        Dispatcher.BeginInvoke(() => HandleOpenFromOutside(argument));
+    }
+
+    private void HandleOpenFromOutside(string filePath)
+    {
+        if (_host is null)
+        {
+            return;
+        }
+
+        var fullPath = filePath.Trim().Trim('"');
+        if (!File.Exists(fullPath))
+        {
+            _host.Log.Warn("--open 收到的文件不存在，已忽略", "app");
+            return;
+        }
+
+        try
+        {
+            _host.HandleManual(fullPath);
+        }
+        catch (Exception ex)
+        {
+            TryLog(ex);
+        }
     }
 
     /// <summary>向已运行的实例发送退出请求；实例可能还在启动中，因此短暂重试。</summary>

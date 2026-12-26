@@ -1,6 +1,6 @@
 # 兼容性说明
 
-本文件记录 MVP 版本（0.1.0）在操作系统、来源应用、文件类型和查看器推荐上的支持边界。表中「本机验证」指在 Windows 10 19045 上实际执行过的检查；「未验证」不等于不支持，而是没有拿到真实样本。
+本文件记录 OutOpen 0.2.0 在操作系统、来源应用、文件类型和查看器推荐上的支持边界。表中「本机验证」指在 Windows 10 19045 上实际执行过的检查；「未验证」不等于不支持，而是没有拿到真实样本。
 
 ## 操作系统
 
@@ -24,7 +24,7 @@
 | --- | --- | --- | --- |
 | 微信 PC 版（微信 3.x） | 启用 | `%USERPROFILE%\Documents\WeChat Files\*\FileStorage\File` | **已实测**（目录存在，真实文件落盘后自动打开） |
 | 微信 PC 版（微信 4.x 布局） | 启用 | `%USERPROFILE%\Documents\xwechat_files\*\msg\file` | 未验证（本机无此目录） |
-| QQ PC 版（NT） | 启用 | `%USERPROFILE%\Documents\Tencent Files\*\nt_qq\nt_data\File`、`...\FileRecv` | 目录已确认；接收文件未实测 |
+| QQ PC 版（NT） | 启用 | `%USERPROFILE%\Documents\Tencent Files\*\nt_qq\nt_data\File`、`...\FileRecv` + 系统「下载」文件夹（`WatchDownloadsFolder`，默认开） | **已实测**（2026-12-26：QQ 更新后文件落在系统下载目录，OutOpen 监听该目录并外部打开） |
 | 钉钉 | 关闭 | 用户补充目录 | 未安装 |
 | 百度网盘 | 关闭 | `Documents\BaiduNetdiskDownload`、`%USERPROFILE%\BaiduNetdiskDownload` 等 | 未安装（路径为常见默认值） |
 | 阿里云盘 | 关闭 | `Documents\阿里云盘`、`Documents\AliyunDrive` | 未安装（路径为常见默认值） |
@@ -37,7 +37,10 @@
 
 说明：
 
-- 每个应用的「监听目录」= 内置模板 + 用户在界面「添加下载目录」写进 `extraFolders` 的自定义路径；解析后只保留真实存在的目录。
+- 每个应用的「监听目录」= 内置模板 + 用户在界面「添加下载目录」写进 `extraFolders` 的自定义路径 + （应用支持时）系统「下载」文件夹；解析后只保留真实存在的目录。
+- 系统「下载」文件夹通过 `SHGetKnownFolderPath(FOLDERID_Downloads)` 取得，用户把「下载」移到别的盘也能跟上；QQ 默认监听它（`WatchesSystemDownloads=true`），可在来源设置里单独关掉；0.1.x 的旧配置升级到 0.2.0 时自动迁移为开启。
+- 运行中保存来源设置若新增了监听目录，会立刻补扫该目录最近 30 分钟内修改过的候选文件（最多 20 个）；也可用 `outopen scan [分钟]` 或概览页「扫描最近的文件」手动重扫。
+- 监听目录之外的文件（例如自己发出的文件）可通过资源管理器右键「用 OutOpen 打开」或 `outopen open <文件>` 交给 OutOpen 处理；这不等于拦截所有双击。
 - 网盘类应用默认关闭：它们的下载目录可在各自设置里修改，安装后请打开「来源应用」页确认目录，必要时点「添加下载目录」。
 - 下载中的中间文件（`.downloading`、`.baiduyun.uploading.cfg`、`.part`、`.tmp` 等）会被文件名规则直接跳过，不会打开半成品。
 - 排除目录（如 `Temp`、`Cache`、`Thumb`、`Image`、`avatar`、`Emoji`、`.thumbnails`）不会触发。
@@ -68,19 +71,18 @@
 
 ## 查看器推荐库
 
-核验日期 2026-11-22（官方页面 HTTP 200）。推荐只提供入口，不自动下载、不静默安装、不修改默认关联。
+核验日期 2026-12-26（官方页面 HTTP 200）。推荐原则：**免费、开源优先**，第一项恒为「★ 首选推荐」，与系统是否已有关联无关。推荐只提供入口，不自动下载、不静默安装、不修改默认关联。旧版 v1 推荐库文件（`viewer-catalog.json`）升级后会被 v2 整体替换。
 
-| 扩展名 | 推荐项（优先级从高到低） | 官方入口 |
+| 扩展名 | 首选（开源/免费） | 备选（同免费档） |
 | --- | --- | --- |
-| `.md` `.markdown` | MaxInk、Obsidian、Visual Studio Code | <https://www.runxun.com/ai/tools/maxink> |
-| `.pdf` | Adobe Acrobat Reader、SumatraPDF | <https://get.adobe.com/reader/>、<https://www.sumatrapdfreader.org/download-free-pdf-viewer> |
-| doc/xls/ppt/csv | WPS Office、LibreOffice | <https://www.wps.cn/>、<https://www.libreoffice.org/download/download-libreoffice/> |
-| `.txt` `.md` `.csv` | Notepad++（补充项） | <https://notepad-plus-plus.org/downloads/> |
-| zip/7z/rar | 7-Zip、WinRAR | <https://www.7-zip.org/download.html>、<https://www.rarlab.com/download.htm> |
-| jpg/png/gif | Windows 照片 | <https://apps.microsoft.com/detail/9wzdncrfjbh4> |
-| `.json` 等文本 | Visual Studio Code | <https://code.visualstudio.com/Download> |
+| `.pdf` | SumatraPDF（GPL-3.0） | PDFgear（免费）、Microsoft Edge |
+| `.doc` `.docx` `.xls` `.xlsx` `.ppt` `.pptx` | LibreOffice（MPL-2.0） | ONLYOFFICE Desktop（AGPL-3.0，个人使用免费） |
+| `.md` `.markdown` | MarkText（MIT） | Obsidian（个人使用免费）、Zettlr（GPL-3.0）、VS Code（MIT） |
+| `.txt` `.csv` | Notepad++（GPL-3.0） | VS Code（MIT） |
+| `.zip` `.7z` `.rar` | 7-Zip（LGPL-2.1） | NanaZip（MIT）、PeaZip（LGPL-3.0） |
+| `.jpg` `.jpeg` `.png` `.gif` | ImageGlass（GPL-3.0） | Windows 照片（系统自带） |
 
-MaxInk 事实（2026-11-22 核验）：润迅官方产品，Windows 10/11 x64，安装包约 15 MB，Certum 数字签名，免费；本机恰好安装并作为 `.md` 默认程序。
+已从推荐库移除：Adobe Acrobat Reader、WPS Office、WinRAR、MaxInk（订阅制或闭源收费/口碑不足）。每条推荐的官方入口见 `src/OutOpen.Core/Viewers/ViewerCatalog.cs`。
 
 ## 检测得到的查看器状态
 

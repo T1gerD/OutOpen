@@ -40,31 +40,33 @@
 | --- | --- | --- |
 | 📂 | 来源应用接管 | 微信 PC、QQ NT 默认启用；百度网盘 / 阿里云盘 / 夸克 / 115 / 微云 / 坚果云 / OneDrive / 钉钉可在「来源应用」页启用并添加下载目录 |
 | 🔍 | 文件识别与校验 | 17 种扩展名 + MIME + 魔数签名；空文件、临时后缀、被占用、超大文件、签名不符都会被拦下 |
+| ⬇️ | 自动识别系统「下载」文件夹 | QQ 更新后把接收文件改存到系统下载目录？OutOpen 默认同时监听它；新增目录后自动补扫最近 30 分钟的文件 |
+| 🖱️ | 右键「用 OutOpen 打开」 | 自己发出、不在监听目录里的本地文件，也可以在资源管理器右键交给 OutOpen 按规则打开（单实例转发） |
 | 🧹 | 重复事件去重 | 同一文件在时间窗口内只处理一次（默认 8 秒） |
 | ⚙️ | 打开规则 | 每种扩展名可设「外部默认程序 / 指定程序 / 不接管」，可加来源应用限定规则 |
-| 🧭 | 查看器推荐 | 检测「没有关联 / 关联失效 / 商店应用」并给出官方下载入口；不自动下载、不静默安装、不改默认关联 |
+| 🧭 | 查看器推荐 | 免费、开源优先（SumatraPDF / LibreOffice / MarkText / 7-Zip / ImageGlass …），显示许可证与首选标；不自动下载、不静默安装、不改默认关联 |
 | 🛡️ | 失败安全回退 | 指定程序不可用时自动回退系统默认程序；打开失败只记录，不影响原应用 |
 | 🧺 | 后台与托盘 | 关闭窗口最小化到托盘、暂停/恢复接管、开机自启动（默认关闭，用户勾选才写注册表） |
 | 🧾 | 事件与日志 | 界面内事件列表 + `%LOCALAPPDATA%\OutOpen\logs` 按天日志，敏感路径脱敏 |
-| ⌨️ | 命令行诊断 | `outopen status / sources / types / check <file> / viewers <ext> / open <file> / autostart` |
+| ⌨️ | 命令行诊断 | `outopen status / sources / types / check <file> / viewers <ext> / open <file> / scan [分钟] / integration [status\|on\|off] / autostart` |
 
 ## 截图
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/02-sources.png" alt="来源应用"></td>
+    <td width="50%"><img src="docs/screenshots/33-sources-0.2.0.png?v=0.2.0" alt="来源应用"></td>
     <td width="50%"><img src="docs/screenshots/03-rules.png" alt="文件规则"></td>
   </tr>
   <tr>
-    <td><b>来源应用</b>：每个应用一张卡，显示监听目录与接管状态</td>
+    <td><b>来源应用</b>：每个应用一张卡，显示监听目录（QQ 含系统下载目录）与接管状态</td>
     <td><b>文件规则</b>：按类型决定打开方式，也可指定程序</td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/04-viewers.png" alt="查看器推荐"></td>
+    <td width="50%"><img src="docs/screenshots/34-viewers-0.2.0.png?v=0.2.0" alt="查看器推荐"></td>
     <td width="50%"><img src="docs/screenshots/05-events.png" alt="事件日志"></td>
   </tr>
   <tr>
-    <td><b>查看器推荐</b>：缺查看器时给官方入口，并记录核验时间</td>
+    <td><b>查看器推荐</b>：免费开源优先，首选置顶并显示许可证</td>
     <td><b>事件日志</b>：每次打开/跳过都有原因</td>
   </tr>
   <tr>
@@ -81,7 +83,7 @@
 
 ### 方式一：安装包（推荐）
 
-1. 打开 [Releases](https://github.com/T1gerD/OutOpen/releases) 下载 `OutOpen-0.1.5-setup.exe`；
+1. 打开 [Releases](https://github.com/T1gerD/OutOpen/releases) 下载 `OutOpen-0.2.0-setup.exe`；
 2. 按安装向导完成安装，在「附加选项」页选择是否**创建桌面快捷方式**、是否**开机自动启动（静默运行在系统托盘）**；
 3. 启动 OutOpen，在「来源应用」里确认微信 / QQ 的监听目录，点「保存并应用」；
 4. 在微信里接收一个文件，落盘稳定后它会用系统默认程序打开，事件页会留下记录。
@@ -90,16 +92,16 @@
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/20-installer-welcome.png?v=0.1.5" alt="安装向导欢迎页"></td>
-    <td width="50%"><img src="docs/screenshots/22-installer-options.png?v=0.1.5" alt="安装向导附加选项"></td>
+    <td width="50%"><img src="docs/screenshots/20-installer-welcome.png?v=0.2.0" alt="安装向导欢迎页"></td>
+    <td width="50%"><img src="docs/screenshots/22-installer-options.png?v=0.2.0" alt="安装向导附加选项"></td>
   </tr>
   <tr>
     <td>欢迎页：品牌图标与版本</td>
     <td>附加选项：桌面快捷方式 / 开机自启动（静默）</td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/21-installer-license.png?v=0.1.5" alt="许可协议"></td>
-    <td width="50%"><img src="docs/screenshots/23-installer-finish.png?v=0.1.5" alt="完成页"></td>
+    <td width="50%"><img src="docs/screenshots/21-installer-license.png?v=0.2.0" alt="许可协议"></td>
+    <td width="50%"><img src="docs/screenshots/23-installer-finish.png?v=0.2.0" alt="完成页"></td>
   </tr>
   <tr>
     <td>MIT 许可协议</td>
@@ -129,7 +131,18 @@ dotnet run --project src/OutOpen.Cli -- status # 命令行诊断
 
 默认只启用微信 PC 与 QQ NT，其余应用默认关闭（避免误接管整盘同步目录）。每个应用会显示本机解析到的监听目录；目录不存在时标记「未就绪」，可手动补充目录。
 
+**QQ 的下载目录**：2026 年的 QQ NT 更新后把接收文件放到了系统「下载」文件夹（`%USERPROFILE%\Downloads`）。OutOpen 现在默认让 QQ 同时监听「系统下载」与旧版 QQ 数据目录，两者任一都可关闭；升级到 0.2.0 时旧配置会自动迁移开启。保存来源设置时如果新增了监听目录，会自动补扫该目录最近 30 分钟的候选文件，所以刚升级完也能把之前收到但没被接管的文件补打开。
+
 > 微信 4.x / QQ 不同版本的缓存布局会变化。OutOpen 会列出内置候选路径，但**以你机器上的实际目录为准**；找不到时在 `%LOCALAPPDATA%\OutOpen\config.json` 的 `sources.<id>.extraFolders` 里补一条即可。
+
+### 不在监听目录里的文件
+
+监听目录只能覆盖「接收/下载」这一侧；**你自己发出、放在别的文件夹里的文件**不在其中。对这种情况有两种办法：
+
+1. 在资源管理器里右键文件 → **用 OutOpen 打开**（安装时默认启用，可在「设置」里关掉；只写当前用户 HKCU 注册表）；
+2. 命令行：`outopen open "D:\某个\文件.docx"`。
+
+两者都走同一套规则（类型校验、去重、打开方式、失败回退）；如果 OutOpen 已在托盘运行，命令行会把路径通过本地命名管道转给常驻实例处理，自己立即退出，不会出现第二个窗口。
 
 ### 打开规则
 
@@ -141,7 +154,7 @@ dotnet run --project src/OutOpen.Cli -- status # 命令行诊断
 
 ### 查看器推荐
 
-当某个扩展名「没有默认程序 / 关联失效 / 只有商店应用」时，OutOpen 会给出官方入口（含核验时间）。**不会**自动下载、不会静默安装、不会修改你的默认关联；你可以「稍后提醒」「不再提醒」或「恢复推荐」。
+推荐列表以 **免费、开源优先** 为第一原则：PDF → SumatraPDF（GPL-3.0），Office → LibreOffice（MPL-2.0），Markdown → MarkText（MIT），压缩包 → 7-Zip（LGPL-2.1），图片 → ImageGlass（GPL-3.0）；备选里可以放「免费但闭源」的工具（如 PDFgear、Obsidian 个人使用免费），但不会推荐 Adobe Acrobat、WPS 会员、WinRAR 这类需要订阅/付费的软件。每条都显示许可证，排在第一的条目带「★ 首选推荐」。无论系统是否已经有关联，首选推荐都会显示；**不会**自动下载、不会静默安装、不会修改你的默认关联。旧版（v1）推荐库在升级后会自动替换为新的 v2 列表。
 
 ### 命令行
 
@@ -153,7 +166,9 @@ outopen sources           来源应用与解析出的监听目录
 outopen types             支持的类型与默认动作
 outopen check <文件>      类型、签名、校验、规则、查看器的完整判断
 outopen viewers <扩展名>  当前关联状态与推荐查看器
-outopen open <文件>       立即用 OutOpen 的规则打开一个文件
+outopen open <文件>       立即用 OutOpen 的规则打开一个文件（运行中的实例会接管，不会开第二个窗口）
+outopen scan [分钟]       重新扫描监听目录里最近 N 分钟内修改过的文件（默认 10）
+outopen integration [status|on|off]  资源管理器右键菜单开关
 outopen autostart [on|off] 开机自启动开关（写 HKCU Run）
 ```
 
@@ -196,7 +211,7 @@ flowchart LR
 - **不注入**微信 / QQ / 钉钉等第三方进程，也不修改它们的文件；
 - **不修改文件关联**；卸载或退出不会破坏系统关联；
 - **不联网**：没有 HTTP 客户端、没有遥测、没有自动更新；
-- 唯一主动写入的注册表项是 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\OutOpen`，且只在你勾选「开机自启动」时写入；
+- 主动写入的注册表项只有当前用户范围：`HKCU\Software\Microsoft\Windows\CurrentVersion\Run\OutOpen`（勾选开机自启动时）、`HKCU\Software\Classes\*\shell\OutOpen` 与 `HKCU\Software\Classes\Applications\OutOpen.exe`（右键菜单 / 打开方式，可在设置里关闭）；
 - 日志路径做脱敏（`%USERPROFILE%`、`wxid_*`、长数字串），可在设置里调整保留天数。
 
 ## 支持范围
@@ -260,6 +275,24 @@ CLI 工具（`outopen.exe`）本来就是控制台程序，安装版放在 `{app
 OutOpen 按当前用户安装（`%LOCALAPPDATA%\Programs\OutOpen`），不需要管理员权限，也不污染系统级目录；自启动同样只写当前用户的 `HKCU`。
 </details>
 
+<details>
+<summary><b>QQ 更新后文件下到「下载」文件夹了，为什么之前不接管？</b></summary>
+
+旧版本只监听 QQ 自己的数据目录（`Documents\Tencent Files\...\nt_data\File`）。0.2.0 起，QQ 默认额外监听系统「下载」文件夹（`%USERPROFILE%\Downloads`，通过 Windows 已知文件夹 API 取得，改了位置也能跟上）；升级时旧配置会自动迁移，保存来源设置时新增的目录会补扫最近 30 分钟的文件。若 QQ 还设置了别的自定义目录，在「来源应用 → QQ」点「+ 添加下载目录」补上，或直接对文件用右键「用 OutOpen 打开」。
+</details>
+
+<details>
+<summary><b>我自己发出去的文件，双击还是用别的程序打开？</b></summary>
+
+OutOpen 不是文件关联工具，不会改你的默认打开方式；监听目录也只覆盖接收/下载的位置。对任意本地文件，用资源管理器右键「用 OutOpen 打开」，或执行 `outopen open <文件>`：它会按 OutOpen 里的类型规则（默认系统关联）打开，并在事件日志留一条记录。注意这只是「把文件交给 OutOpen 处理」，不是拦截所有双击。
+</details>
+
+<details>
+<summary><b>为什么查看器推荐里没有 Adobe / WPS / WinRAR 了？</b></summary>
+
+因为推荐面向普通用户，第一原则是免费、开源、口碑好：SumatraPDF、LibreOffice、MarkText、7-Zip、ImageGlass 都是各自领域里被广泛使用的免费开源工具。旧版的 Adobe Acrobat Reader、WPS、WinRAR、MaxInk 已从推荐库移除，升级后推荐库会自动更新。
+</details>
+
 ## 路线图
 
 - [x] Shell 外部打开、文件识别校验、规则引擎
@@ -279,7 +312,7 @@ dotnet test OutOpen.sln                     # 76 个单元测试
 dotnet publish src/OutOpen.App -c Release -r win-x64 --self-contained false -o publish/app
 dotnet publish src/OutOpen.Cli -c Release -r win-x64 --self-contained false -o publish/cli
 pwsh scripts/verify-packaging.ps1           # 校验 GUI/CLI 子系统与目录布局
-iscc installer/OutOpen.iss                  # 生成 dist/OutOpen-0.1.5-setup.exe（Inno Setup 6）
+iscc installer/OutOpen.iss                  # 生成 dist/OutOpen-0.2.0-setup.exe（Inno Setup 6）
 ```
 
 > 不要用 `dotnet run --project src/OutOpen.App` 当日常启动方式：它会把 GUI 挂成终端的子进程，终端本身也带控制台窗口。`scripts/run-app.ps1` 在构建后用 `Start-Process` 独立启动 exe。

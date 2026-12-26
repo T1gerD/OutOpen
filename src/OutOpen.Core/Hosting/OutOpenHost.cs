@@ -4,6 +4,7 @@ using OutOpen.Core.Catalog;
 using OutOpen.Core.Config;
 using OutOpen.Core.Detection;
 using OutOpen.Core.Diagnostics;
+using OutOpen.Core.Integration;
 using OutOpen.Core.Launching;
 using OutOpen.Core.Models;
 using OutOpen.Core.Pipeline;
@@ -32,6 +33,8 @@ public sealed class OutOpenHost : IDisposable
     private readonly IFileLauncher _launcher;
     private readonly IDefaultProgramResolver _resolver;
     private readonly bool _ownsLog;
+    private HashSet<string> _lastWatchedFolders = new(StringComparer.OrdinalIgnoreCase);
+    private bool _startedOnce;
     private bool _running;
     private bool _disposed;
 
@@ -100,6 +103,9 @@ public sealed class OutOpenHost : IDisposable
 
     public bool IsRunning => _running;
 
+    /// <summary>最近一次注册资源管理器右键菜单失败的原因；成功时为 null。</summary>
+    public string? IntegrationError { get; private set; }
+
     /// <summary>每次处理完成后触发（可能在后台线程）。</summary>
     public event EventHandler<InterceptResult>? ResultProduced;
 
@@ -139,6 +145,7 @@ public sealed class OutOpenHost : IDisposable
         Config = ConfigStore.LoadOrCreate();
 
         DisposeAdapters();
+        var previousFolders = new HashSet<string>(_lastWatchedFolders, StringComparer.OrdinalIgnoreCase);
 
         foreach (var app in SourceApps.All)
         {
@@ -169,12 +176,35 @@ public sealed class OutOpenHost : IDisposable
         _running = true;
         _log.Info($"OutOpen 已启动，监听 {_adapters.Count(a => a.State == AdapterState.Running)} 个来源应用", "host");
 
-        if (Config.Settings.ScanExistingFilesOnStart)
+        var currentFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var adapter in _adapters)
         {
-            ScanRecentFiles();
+            foreach (var folder in adapter.WatchedFolders)
+            {
+                currentFolders.Add(folder);
+            }
         }
 
+        var addedFolders = _startedOnce
+            ? currentFolders.Where(folder => !previousFolders.Contains(folder)).ToList()
+            : [];
+        _lastWatchedFolders = currentFolders;
+        _startedOnce = true;
+
+        if (Config.Settings.ScanExistingFilesOnStart)
+        {
+            ScanRecent(10);
+        }
+
+        ApplyExplorerIntegration();
         StateChanged?.Invoke(this, EventArgs.Empty);
+
+        if (addedFolders.Count > 0)
+        {
+            // 运行期间新增的监听目录（例如刚刚勾选了系统「下载」文件夹）：补扫最近 30 分钟落盘的文件。
+            _log.Info($"新增监听目录 {addedFolders.Count} 个，补扫最近 30 分钟的文件", "host");
+            Task.Run(() => ScanFolders(addedFolders, 30));
+        }
     }
 
     public void Stop()
@@ -213,6 +243,50 @@ public sealed class OutOpenHost : IDisposable
     {
         ConfigStore.Save(Config);
         StateChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>解析右键菜单应指向的可执行文件：优先当前桌面宿主，其次同级/上级目录里的 OutOpen.exe。</summary>
+    public static string? ResolveIntegrationExecutable()
+    {
+        var current = Environment.ProcessPath;
+        if (!string.IsNullOrEmpty(current)
+            && Path.GetFileName(current).Equals("OutOpen.exe", StringComparison.OrdinalIgnoreCase)
+            && !current.Contains(@"\bin\Debug\", StringComparison.OrdinalIgnoreCase)
+            && !current.Contains(@"\bin\Release\", StringComparison.OrdinalIgnoreCase))
+        {
+            return current;
+        }
+
+        var baseDirectory = AppContext.BaseDirectory;
+        var candidates = new[]
+        {
+            Path.Combine(baseDirectory, "OutOpen.exe"),
+            Path.GetFullPath(Path.Combine(baseDirectory, "..", "OutOpen.exe"))
+        };
+        return candidates.FirstOrDefault(File.Exists);
+    }
+
+    /// <summary>按当前配置注册/注销资源管理器右键菜单（写 HKCU，可随时关闭）。</summary>
+    public void ApplyExplorerIntegration()
+    {
+        try
+        {
+            var exe = ResolveIntegrationExecutable();
+            if (exe is null)
+            {
+                IntegrationError = "未找到 OutOpen.exe，右键菜单未注册";
+                return;
+            }
+
+            ExplorerIntegration.Apply(Config.Settings.ExplorerContextMenu, exe);
+            IntegrationError = null;
+            _log.Info(Config.Settings.ExplorerContextMenu ? "资源管理器右键菜单已注册" : "资源管理器右键菜单已关闭", "integration");
+        }
+        catch (Exception ex)
+        {
+            IntegrationError = ex.Message;
+            _log.Warn("注册资源管理器右键菜单失败：" + ex.Message, "integration");
+        }
     }
 
     /// <summary>重新加载配置（界面修改了来源/扩展名后调用）。</summary>
@@ -309,15 +383,36 @@ public sealed class OutOpenHost : IDisposable
         return result;
     }
 
-    private void ScanRecentFiles()
+    /// <summary>
+    /// 扫描所有监听目录中最近 <paramref name="minutes"/> 分钟内修改过的候选文件，并按来源规则重新走一遍处理链。
+    /// 用于「打开之前下载的文件」：升级监听目录、或右键/按钮补开时使用。
+    /// </summary>
+    public int ScanRecent(int minutes = 10)
     {
-        var since = DateTime.Now.AddMinutes(-10);
+        if (!_running)
+        {
+            return 0;
+        }
+
+        var folders = _adapters.SelectMany(a => a.WatchedFolders).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return ScanFolders(folders, minutes);
+    }
+
+    private int ScanFolders(IReadOnlyCollection<string> folders, int minutes)
+    {
+        var since = DateTime.Now.AddMinutes(-Math.Max(1, minutes));
         var dispatched = 0;
+        var wanted = new HashSet<string>(folders, StringComparer.OrdinalIgnoreCase);
 
         foreach (var adapter in _adapters)
         {
             foreach (var folder in adapter.WatchedFolders)
             {
+                if (!wanted.Contains(folder))
+                {
+                    continue;
+                }
+
                 try
                 {
                     foreach (var file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
@@ -343,7 +438,8 @@ public sealed class OutOpenHost : IDisposable
 
                         if (++dispatched >= 20)
                         {
-                            return;
+                            _log.Info($"扫描最近 {minutes} 分钟：已派发 {dispatched} 个候选文件（达到单次上限）", "host");
+                            return dispatched;
                         }
                     }
                 }
@@ -353,6 +449,9 @@ public sealed class OutOpenHost : IDisposable
                 }
             }
         }
+
+        _log.Info($"扫描最近 {minutes} 分钟：已派发 {dispatched} 个候选文件", "host");
+        return dispatched;
     }
 
     private void DisposeAdapters()
