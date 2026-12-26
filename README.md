@@ -83,7 +83,7 @@
 
 ### 方式一：安装包（推荐）
 
-1. 打开 [Releases](https://github.com/T1gerD/OutOpen/releases) 下载 `OutOpen-0.2.0-setup.exe`；
+1. 打开 [Releases](https://github.com/T1gerD/OutOpen/releases) 下载 `OutOpen-0.2.1-setup.exe`；
 2. 按安装向导完成安装，在「附加选项」页选择是否**创建桌面快捷方式**、是否**开机自动启动（静默运行在系统托盘）**；
 3. 启动 OutOpen，在「来源应用」里确认微信 / QQ 的监听目录，点「保存并应用」；
 4. 在微信里接收一个文件，落盘稳定后它会用系统默认程序打开，事件页会留下记录。
@@ -130,6 +130,8 @@ dotnet run --project src/OutOpen.Cli -- status # 命令行诊断
 ### 来源应用
 
 默认只启用微信 PC 与 QQ NT，其余应用默认关闭（避免误接管整盘同步目录）。每个应用会显示本机解析到的监听目录；目录不存在时标记「未就绪」，可手动补充目录。
+
+**QQ 单击文件弹出腾讯文档？** 0.2.1 起，OutOpen 会盯着 QQEX 的腾讯文档预览窗口：窗口标题是 `xxx.docx` 这种文件名时，按文件名找到本地同名文件，命中规则就关掉预览窗口并交给系统默认程序/指定查看器打开，不再用腾讯文档。右键菜单、`outopen open <文件>` 仍可用于打开任意位置的本地文件；可在「设置 → 拦截 QQ 单击文件弹出的腾讯文档预览窗」关掉。
 
 **QQ 的下载目录**：2026 年的 QQ NT 更新后把接收文件放到了系统「下载」文件夹（`%USERPROFILE%\Downloads`）。OutOpen 现在默认让 QQ 同时监听「系统下载」与旧版 QQ 数据目录，两者任一都可关闭；升级到 0.2.0 时旧配置会自动迁移开启。保存来源设置时如果新增了监听目录，会自动补扫该目录最近 30 分钟的候选文件，所以刚升级完也能把之前收到但没被接管的文件补打开。
 
@@ -312,7 +314,7 @@ dotnet test OutOpen.sln                     # 76 个单元测试
 dotnet publish src/OutOpen.App -c Release -r win-x64 --self-contained false -o publish/app
 dotnet publish src/OutOpen.Cli -c Release -r win-x64 --self-contained false -o publish/cli
 pwsh scripts/verify-packaging.ps1           # 校验 GUI/CLI 子系统与目录布局
-iscc installer/OutOpen.iss                  # 生成 dist/OutOpen-0.2.0-setup.exe（Inno Setup 6）
+iscc installer/OutOpen.iss                  # 生成 dist/OutOpen-0.2.1-setup.exe（Inno Setup 6）
 ```
 
 > 不要用 `dotnet run --project src/OutOpen.App` 当日常启动方式：它会把 GUI 挂成终端的子进程，终端本身也带控制台窗口。`scripts/run-app.ps1` 在构建后用 `Start-Process` 独立启动 exe。

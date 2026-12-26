@@ -15,6 +15,10 @@
                               IsChecked="{Binding ExplorerContextMenu}" Margin="0,10,0,0" />
                     <TextBlock Text="只写当前用户注册表（HKCU），不需要管理员权限；取消勾选并保存即可移除。"
                                Style="{StaticResource Muted}" Margin="24,4,0,0" TextWrapping="Wrap" />
+                    <CheckBox Content="拦截 QQ 单击文件弹出的腾讯文档预览窗（改为用本地查看器打开本地文件）"
+                              IsChecked="{Binding InterceptQqPreview}" Margin="0,12,0,0" />
+                    <TextBlock Text="只作用于 QQ NT（QQEX）弹出的文档预览窗口：检测到后用 OutOpen 的规则打开同一份本地文件，并在设置页/日志留痕；关掉此开关后 QQ 恢复自带预览。"
+                               Style="{StaticResource Muted}" Margin="24,4,0,0" TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
 

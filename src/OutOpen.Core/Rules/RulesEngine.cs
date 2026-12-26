@@ -15,7 +15,7 @@ public sealed class RulesEngine
             return RuleDecision.Skip("OutOpen 已暂停接管", "paused");
         }
 
-        var isAutomatic = request.Trigger is OpenTrigger.FolderArrival or OpenTrigger.StartupScan;
+        var isAutomatic = request.Trigger is OpenTrigger.FolderArrival or OpenTrigger.StartupScan or OpenTrigger.QqPreview;
         if (isAutomatic && !config.Settings.AutoOpenOnArrival)
         {
             return RuleDecision.Skip("自动打开已关闭，只记录事件", "auto-open-off");

@@ -17,6 +17,9 @@ public enum OpenTrigger
     /// <summary>命令行调用。</summary>
     CommandLine,
 
+    /// <summary>QQ 内单击文件弹出的在线文档预览被拦截后，改用本地文件打开。</summary>
+    QqPreview,
+
     /// <summary>启动时扫描已存在的文件（默认关闭）。</summary>
     StartupScan
 }

@@ -238,7 +238,32 @@ MaxInk 被拉起并打开该文件；概览页「处理记录」+1，事件页�
 - **监听目录之外的本地文件**：`C:\Users\33502\Documents\OutOpen-本地发出文件验证-20261226.txt` 通过 `OutOpen.exe --open "<路径>"` 打开 → launcher 8 秒内以 exit 0 退出、GUI 保持单实例；日志 17:29:25 `[pipeline] 已打开：manual %USERPROFILE%\Documents\OutOpen-本地发出文件验证-***.txt（pid 4788，系统默认程序）`。
 - 注册表（.NET Registry 直读，避免 PowerShell 通配符扫 Classes）：`HKCU\Software\Classes\*\shell\OutOpen\command` = `"C:\Users\33502\AppData\Local\Programs\OutOpen\OutOpen.exe" --open "%1"`；`HKCU\Software\Classes\Applications\OutOpen.exe\shell\open\command` 同。
 - UI 截图：`docs/screenshots/33-sources-0.2.0.png`（QQ 监听两条目录）、`34-viewers-0.2.0.png`（首选 SumatraPDF + 许可证）、`35-overview-0.2.0.png`（新增扫描按钮）。
-- 注意：点击 QQ 内「预览/腾讯文档」属于 QQ 进程内部行为，OutOpen 不注入进程，仍不拦截；右键「用 OutOpen 打开」/`--open` 只影响经它发起的打开，不改变双击的默认关联。
+- 注意：0.2.0 时点击 QQ 内「预览/腾讯文档」仍不拦截（当时结论是不注入进程做不到）；0.2.1 已通过 QQEX 预览窗口拦截解决，见 §6.8。
+
+## 6.8 QQ 单击文件 → 拦截腾讯文档预览（0.2.1）
+
+**用户问题**：在 QQ 里单击/双击收到的 docx，仍然打开 QQ 自带「腾讯文档」预览，而不是本地查看器；右键入口不算解决。
+
+**根因**：QQ NT 收到文件后，单击文件卡片会拉起 `QQEX.exe --loadapp=exApp --exApp=QQEXDOC` 的 `Chrome_WidgetWin_1` 顶层窗口，标题就是文件名（如 `xxx.docx`），内容走腾讯文档在线渲染。OutOpen 只监听文件系统，不感知这个窗口，所以完全没有参与。
+
+**实现（不注入进程，纯窗口级外部拦截）**：`src/OutOpen.Core/Integration/QqPreviewInterceptor.cs`、`PreviewPathResolver.cs`，由 `OutOpenHost` 启停（配置项 `settings.interceptQqPreview`，默认 true；设置页可关）。
+
+1. 每 500 ms 用 `EnumWindows` 枚举可见顶层窗口：类名 `Chrome_WidgetWin_1`、标题是「文件名 + 可选后缀（ - 腾讯文档 / - QQ / - QQNT）」且扩展名受支持、窗口所属进程为 `QQEX`（或路径含 QQNT 的 `QQ`）。
+2. 用标题里的文件名，在监听目录 + 系统下载 + 桌面 + 文档 + 用户目录 + OneDrive 里找本地同名文件（先直接子文件，再 BFS 取最新修改的，默认 1.8 s 预算，跳过符号链接）。
+3. 用 `RulesEngine.Decide` 评估 `OpenTrigger.QqPreview`（按自动触发处理：暂停/自动打开开关/来源是否启用/扩展名/高级规则/默认策略都会生效）。判定为 Skip 就不动 QQ 窗口。
+4. 判定可接管：`PostMessage(hwnd, WM_CLOSE)` 关掉腾讯文档预览窗口，按同一份本地文件继续走 `InterceptPipeline`（去重、校验、默认程序/指定程序）；日志 `[qq-preview]` 记录拦截与命中文件，`[pipeline]` 记录打开结果。
+5. 找不到本地文件时不关窗口（保留 QQ 预览），日志记一次「保留 QQ 自带预览」，避免误伤。
+
+**现场证据（2026-12-26，本机 QQ NT 9.9.38-55123）**
+
+- 点击 QQ 文件卡片（`6-基于MediaPipe手指关键点检测的手势识别开发实验指导手册新.docx`，本地文件在 `C:\Users\33502\Downloads`）：
+  - `17:55:03.758 [INFO ] [qq-preview] 已拦截 QQ 腾讯文档预览「...手册新.docx」，本地文件：C:\Users\33502\Downloads\...手册新.docx`
+  - `17:55:03.918 [INFO ] [pipeline] 已打开：qq %USERPROFILE%\Downloads\...手册新.docx（pid 34556，系统默认程序）`
+  - 1 秒后复查：QQEX 预览窗口消失，QQ 主窗保留；Word 窗口激活显示该 docx。
+- 事件页截图：`docs/screenshots/36-qq-preview-intercept.png`。
+- 单元测试：新增 `QqPreviewTests`（标题识别 4 正例 / 5 反例、QqPreview 按自动规则处理、来源停用跳过、默认开启、路径解析直接/嵌套/取最新），`dotnet test` **117 通过，0 失败**；`dotnet build OutOpen.sln` 0 警告 0 错误。
+
+**边界**：仍不注入 QQ 进程、不碰腾讯文档在线服务；只有「QQEX 弹出本地文件名预览窗口且本地能找到同名文件」才会拦截。QQ 主窗里直接内嵌的小图/卡片、无本地文件的消息、以及重命名过的文件不在拦截范围（找不到同名文件会保留 QQ 预览并在日志留痕）。
 
 ## 7. 13 条验收对照
 

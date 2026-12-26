@@ -34,6 +34,7 @@ public sealed class OutOpenHost : IDisposable
     private readonly IDefaultProgramResolver _resolver;
     private readonly bool _ownsLog;
     private HashSet<string> _lastWatchedFolders = new(StringComparer.OrdinalIgnoreCase);
+    private QqPreviewInterceptor? _previewInterceptor;
     private bool _startedOnce;
     private bool _running;
     private bool _disposed;
@@ -197,6 +198,7 @@ public sealed class OutOpenHost : IDisposable
         }
 
         ApplyExplorerIntegration();
+        StartQqPreviewInterceptor();
         StateChanged?.Invoke(this, EventArgs.Empty);
 
         if (addedFolders.Count > 0)
@@ -209,6 +211,7 @@ public sealed class OutOpenHost : IDisposable
 
     public void Stop()
     {
+        StopQqPreviewInterceptor();
         DisposeAdapters();
         if (_running)
         {
@@ -342,6 +345,88 @@ public sealed class OutOpenHost : IDisposable
     }
 
     private void OnFileArrived(object? sender, OpenRequest request) => Process(request);
+
+    /// <summary>启用「QQ 单击文件 → 腾讯文档预览窗口」拦截（受配置开关控制）。</summary>
+    private void StartQqPreviewInterceptor()
+    {
+        StopQqPreviewInterceptor();
+        if (!Config.Settings.InterceptQqPreview)
+        {
+            return;
+        }
+
+        var roots = new List<string>();
+        foreach (var adapter in _adapters)
+        {
+            roots.AddRange(adapter.WatchedFolders);
+        }
+
+        var downloads = SystemDownloadFolder.GetPath();
+        if (!string.IsNullOrWhiteSpace(downloads))
+        {
+            roots.Add(downloads);
+        }
+
+        roots.Add(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
+        roots.Add(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
+        roots.Add(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+        var oneDrive = Environment.GetEnvironmentVariable("OneDrive");
+        if (!string.IsNullOrWhiteSpace(oneDrive))
+        {
+            roots.Add(oneDrive);
+        }
+
+        var searchRoots = roots
+            .Where(root => !string.IsNullOrWhiteSpace(root))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        _previewInterceptor = new QqPreviewInterceptor(
+            fileName => PreviewPathResolver.Find(fileName, searchRoots),
+            ShouldInterceptQqPreview,
+            HandleQqPreviewIntercepted,
+            message => _log.Info(message, "qq-preview"));
+        _log.Info("已启用 QQ 文档预览拦截：单击文件时关闭腾讯文档预览，按本地规则打开", "qq-preview");
+    }
+
+    private void StopQqPreviewInterceptor()
+    {
+        _previewInterceptor?.Dispose();
+        _previewInterceptor = null;
+    }
+
+    private bool ShouldInterceptQqPreview(string filePath)
+    {
+        try
+        {
+            var request = new OpenRequest
+            {
+                FilePath = filePath,
+                SourceAppId = "qq",
+                SourceDisplayName = "QQ",
+                Trigger = OpenTrigger.QqPreview
+            };
+            var decision = Rules.Decide(Config, request, Detector.Detect(filePath));
+            return decision.Action != OpenAction.Skip;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    private void HandleQqPreviewIntercepted(string filePath)
+    {
+        var request = new OpenRequest
+        {
+            FilePath = filePath,
+            SourceAppId = "qq",
+            SourceDisplayName = "QQ",
+            Trigger = OpenTrigger.QqPreview,
+            DetectedAt = DateTimeOffset.Now
+        };
+        Process(request);
+    }
 
     private InterceptResult Process(OpenRequest request)
     {

@@ -64,6 +64,9 @@ public sealed class GeneralSettings
 
     /// <summary>在资源管理器的文件右键菜单里加入「用 OutOpen 打开」（默认开启）。</summary>
     public bool ExplorerContextMenu { get; set; } = true;
+
+    /// <summary>拦截 QQ 单击文件时弹出的腾讯文档预览窗口，改用本地文件打开（默认开启）。</summary>
+    public bool InterceptQqPreview { get; set; } = true;
 }
 
 public sealed class SourceSettings

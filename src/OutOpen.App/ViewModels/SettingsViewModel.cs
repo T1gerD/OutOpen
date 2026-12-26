@@ -14,6 +14,7 @@ public sealed class SettingsViewModel : ObservableObject
     private bool _requireSignatureMatch;
     private bool _scanExistingFilesOnStart;
     private bool _explorerContextMenu;
+    private bool _interceptQqPreview;
     private double _stabilitySeconds;
     private int _dedupeWindowSeconds;
     private int _maxFileSizeMb;
@@ -81,6 +82,12 @@ public sealed class SettingsViewModel : ObservableObject
         set => Set(ref _explorerContextMenu, value);
     }
 
+    public bool InterceptQqPreview
+    {
+        get => _interceptQqPreview;
+        set => Set(ref _interceptQqPreview, value);
+    }
+
     public double StabilitySeconds
     {
         get => _stabilitySeconds;
@@ -126,6 +133,7 @@ public sealed class SettingsViewModel : ObservableObject
         RequireSignatureMatch = settings.RequireSignatureMatch;
         ScanExistingFilesOnStart = settings.ScanExistingFilesOnStart;
         ExplorerContextMenu = settings.ExplorerContextMenu;
+        InterceptQqPreview = settings.InterceptQqPreview;
         StabilitySeconds = settings.StabilitySeconds;
         DedupeWindowSeconds = settings.DedupeWindowSeconds;
         MaxFileSizeMb = settings.MaxFileSizeMb;
@@ -144,6 +152,7 @@ public sealed class SettingsViewModel : ObservableObject
         settings.RequireSignatureMatch = RequireSignatureMatch;
         settings.ScanExistingFilesOnStart = ScanExistingFilesOnStart;
         settings.ExplorerContextMenu = ExplorerContextMenu;
+        settings.InterceptQqPreview = InterceptQqPreview;
         settings.StabilitySeconds = StabilitySeconds;
         settings.DedupeWindowSeconds = DedupeWindowSeconds;
         settings.MaxFileSizeMb = MaxFileSizeMb;
