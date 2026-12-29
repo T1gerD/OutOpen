@@ -264,6 +264,7 @@ public sealed class ConfigStore
         changed |= Update(settings.MaxFileSizeMb, Math.Clamp(settings.MaxFileSizeMb, 0, 102400), v => settings.MaxFileSizeMb = v);
         changed |= Update(settings.MaxArchiveSizeMb, Math.Clamp(settings.MaxArchiveSizeMb, 0, 102400), v => settings.MaxArchiveSizeMb = v);
         changed |= Update(settings.LogRetentionDays, Math.Clamp(settings.LogRetentionDays, 1, 365), v => settings.LogRetentionDays = v);
+        changed |= Update(settings.LoginCatchUpGuardSeconds, Math.Clamp(settings.LoginCatchUpGuardSeconds, 0, 600), v => settings.LoginCatchUpGuardSeconds = v);
 
         return changed;
 

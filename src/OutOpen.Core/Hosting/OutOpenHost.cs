@@ -32,10 +32,10 @@ public sealed class OutOpenHost : IDisposable
     private readonly IAppLog _log;
     private readonly IFileLauncher _launcher;
     private readonly IDefaultProgramResolver _resolver;
+    private readonly Func<SourceAppDefinition, DateTimeOffset, IReadOnlyList<DateTimeOffset>>? _launchProbe;
     private readonly bool _ownsLog;
-    private HashSet<string> _lastWatchedFolders = new(StringComparer.OrdinalIgnoreCase);
+    private SourceLaunchGuard? _launchGuard;
     private QqPreviewInterceptor? _previewInterceptor;
-    private bool _startedOnce;
     private bool _running;
     private bool _disposed;
 
@@ -44,7 +44,8 @@ public sealed class OutOpenHost : IDisposable
         IAppLog? log = null,
         IFileLauncher? launcher = null,
         IDefaultProgramResolver? resolver = null,
-        ViewerCatalog? catalog = null)
+        ViewerCatalog? catalog = null,
+        Func<SourceAppDefinition, DateTimeOffset, IReadOnlyList<DateTimeOffset>>? launchProbe = null)
     {
         DataDirectory = dataDirectory ?? DefaultDataDirectory();
         Directory.CreateDirectory(DataDirectory);
@@ -65,6 +66,7 @@ public sealed class OutOpenHost : IDisposable
 
         _launcher = launcher ?? new ShellLauncher();
         _resolver = resolver ?? new WindowsDefaultProgramResolver();
+        _launchProbe = launchProbe;
 
         Detector = new FileTypeDetector();
         Validator = new FileValidationService(Detector);
@@ -146,7 +148,9 @@ public sealed class OutOpenHost : IDisposable
         Config = ConfigStore.LoadOrCreate();
 
         DisposeAdapters();
-        var previousFolders = new HashSet<string>(_lastWatchedFolders, StringComparer.OrdinalIgnoreCase);
+        _launchGuard = new SourceLaunchGuard(
+            TimeSpan.FromSeconds(Config.Settings.LoginCatchUpGuardSeconds),
+            _launchProbe);
 
         foreach (var app in SourceApps.All)
         {
@@ -161,7 +165,8 @@ public sealed class OutOpenHost : IDisposable
                 settings,
                 Validator,
                 Config.Settings.StabilitySeconds,
-                _log);
+                _log,
+                _launchGuard);
 
             adapter.FileArrived += OnFileArrived;
             adapter.Start();
@@ -177,21 +182,6 @@ public sealed class OutOpenHost : IDisposable
         _running = true;
         _log.Info($"OutOpen 已启动，监听 {_adapters.Count(a => a.State == AdapterState.Running)} 个来源应用", "host");
 
-        var currentFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var adapter in _adapters)
-        {
-            foreach (var folder in adapter.WatchedFolders)
-            {
-                currentFolders.Add(folder);
-            }
-        }
-
-        var addedFolders = _startedOnce
-            ? currentFolders.Where(folder => !previousFolders.Contains(folder)).ToList()
-            : [];
-        _lastWatchedFolders = currentFolders;
-        _startedOnce = true;
-
         if (Config.Settings.ScanExistingFilesOnStart)
         {
             ScanRecent(10);
@@ -200,19 +190,13 @@ public sealed class OutOpenHost : IDisposable
         ApplyExplorerIntegration();
         StartQqPreviewInterceptor();
         StateChanged?.Invoke(this, EventArgs.Empty);
-
-        if (addedFolders.Count > 0)
-        {
-            // 运行期间新增的监听目录（例如刚刚勾选了系统「下载」文件夹）：补扫最近 30 分钟落盘的文件。
-            _log.Info($"新增监听目录 {addedFolders.Count} 个，补扫最近 30 分钟的文件", "host");
-            Task.Run(() => ScanFolders(addedFolders, 30));
-        }
     }
 
     public void Stop()
     {
         StopQqPreviewInterceptor();
         DisposeAdapters();
+        _launchGuard = null;
         if (_running)
         {
             _log.Info("OutOpen 已停止监听", "host");
@@ -395,8 +379,15 @@ public sealed class OutOpenHost : IDisposable
         _previewInterceptor = null;
     }
 
-    private bool ShouldInterceptQqPreview(string filePath)
+    internal bool ShouldInterceptQqPreview(string filePath)
     {
+        var qq = SourceApps.Find("qq");
+        if (qq is not null && _launchGuard?.IsCatchingUp(qq, DateTimeOffset.Now) == true)
+        {
+            _log.Info("QQ 正在启动/登录同步，保留本次文档预览，不自动打开本地文件", "qq-preview");
+            return false;
+        }
+
         try
         {
             var request = new OpenRequest

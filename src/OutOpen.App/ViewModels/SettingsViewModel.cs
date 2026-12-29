@@ -16,6 +16,7 @@ public sealed class SettingsViewModel : ObservableObject
     private bool _explorerContextMenu;
     private bool _interceptQqPreview;
     private double _stabilitySeconds;
+    private int _loginCatchUpGuardSeconds;
     private int _dedupeWindowSeconds;
     private int _maxFileSizeMb;
     private int _maxArchiveSizeMb;
@@ -94,6 +95,12 @@ public sealed class SettingsViewModel : ObservableObject
         set => Set(ref _stabilitySeconds, value);
     }
 
+    public int LoginCatchUpGuardSeconds
+    {
+        get => _loginCatchUpGuardSeconds;
+        set => Set(ref _loginCatchUpGuardSeconds, value);
+    }
+
     public int DedupeWindowSeconds
     {
         get => _dedupeWindowSeconds;
@@ -135,6 +142,7 @@ public sealed class SettingsViewModel : ObservableObject
         ExplorerContextMenu = settings.ExplorerContextMenu;
         InterceptQqPreview = settings.InterceptQqPreview;
         StabilitySeconds = settings.StabilitySeconds;
+        LoginCatchUpGuardSeconds = settings.LoginCatchUpGuardSeconds;
         DedupeWindowSeconds = settings.DedupeWindowSeconds;
         MaxFileSizeMb = settings.MaxFileSizeMb;
         MaxArchiveSizeMb = settings.MaxArchiveSizeMb;
@@ -154,6 +162,7 @@ public sealed class SettingsViewModel : ObservableObject
         settings.ExplorerContextMenu = ExplorerContextMenu;
         settings.InterceptQqPreview = InterceptQqPreview;
         settings.StabilitySeconds = StabilitySeconds;
+        settings.LoginCatchUpGuardSeconds = LoginCatchUpGuardSeconds;
         settings.DedupeWindowSeconds = DedupeWindowSeconds;
         settings.MaxFileSizeMb = MaxFileSizeMb;
         settings.MaxArchiveSizeMb = MaxArchiveSizeMb;

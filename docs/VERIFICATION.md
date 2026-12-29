@@ -309,3 +309,22 @@ dotnet run --project src/OutOpen.App
 ```
 
 复现端到端接管：在「来源应用」确认微信/QQ 已启用，向本机实际监听目录投放一个受支持的文档，等待数秒，观察事件页或 `%LOCALAPPDATA%\OutOpen\logs` 日志。
+
+## 10. 0.2.2：启动/登录同步不再误开历史文件
+
+**现象与根因**：安装 0.2.1 后，微信/QQ 登录时客户端会把离线期间收到、尚未下载的附件补下载到其接收目录（或 QQ 的系统「下载」目录）。这些文件在落盘瞬间拥有全新的写入时间，OutOpen 的文件夹监听无法与刚收到的新文件区分；同时 0.2.0 引入的「新增监听目录自动补扫最近 30 分钟」「保存来源设置/启动自动扫描最近 10 分钟」还会主动把已有历史文件再次送进打开流水线。2026-12-27 00:10 的日志中，6 个微信积压文件在 00:10:27–00:10:39 集中落盘，OutOpen 于 00:10:33 起在数秒内全部自动打开；2026-12-29 17:42 又在微信登录后自动打开了离线 PDF。OutOpen 不执行下载，问题来自把「登录同步落盘」误判为实时到达。
+
+**修复措施**：
+
+1. 新增 `Adapters/SourceLaunchGuard`：外部读取微信/QQ 会话主进程（不含 QQEX 等预览辅助进程）的启动时间，在保护窗口内让 `FolderWatchAdapter` 跳过自动派发，并让 `QqPreviewInterceptor` 不拦截在线预览；保护默认 180 秒，`settings.loginCatchUpGuardSeconds` 允许 0–600，探测失败放行，手动打开与显式扫描不受影响。
+2. 移除运行中新增监听目录后的自动补扫；`ReloadFromDisk` 新增目录只建立监听，不补扫旧文件。默认关闭的 `scanExistingFilesOnStart`（启动时扫描）仅保留为用户在配置中显式开启的行为；手动 `outopen scan [分钟]` 与概览页手动扫描仍保留。
+3. 回归测试覆盖：保护窗口内/外、关闭保护、无会话进程来源、探测失败放行、未来时间容错、排除预览辅助进程、保护期内目录文件不派发而窗口结束后照常派发、新增目录不补扫、QQ 预览保护期不拦截，以及旧配置缺省值/负值裁剪。全部 130 项测试中 129 项通过；唯一失败为既有 `InstanceChannel` 命名管道测试，因受限测试环境无法建立 `CurrentUserOnly` 管道（`Assert.True(sent)`），与本次改动无关。
+
+**边界**：无法从文件本身可靠获知离线消息的原始接收时间，因此采用按客户端会话启动时间的保护窗口；若离线补下载持续超过 180 秒，可将 `loginCatchUpGuardSeconds` 调大（最多 600）。保护窗口内真正实时到达的新文件也不会自动打开，可在保护期后手动打开。该保护按会话主进程启动时间判断：若微信/QQ 主进程在退登后持续驻留、仅在同一进程内重新登录且没有重启进程，则不会重新进入保护窗口；这类登录方式需要结合手动打开或关闭自动打开策略。
+
+**构建与交付物验证（2026-12-29）**：
+
+1. 使用 .NET SDK 10.0.405 重建 `Release`，核心库/测试工程 0 警告 0 错误；`TOTAL=130 PASSED=129 FAILED=1`，唯一失败仍为上述既有 `CurrentUserOnly` 命名管道环境用例（`Assert.True(sent)`）。
+2. 使用改名后的真实外部进程（临时 `QQ.exe`）对发布版 `OutOpen.Core.dll` 的 `SourceLaunchGuard(180s)` 做烟测：`REAL_PROCESS_PROBE_DETECTED=True`、`AFTER_WINDOW_RELEASED=True`、`ZERO_WINDOW_DISABLED=True`、`SOURCE_WITHOUT_SESSION_MARKERS_NOT_GUARDED=True`，退出码 0。
+3. 发布 GUI/CLI（win-x64、非自包含）并通过 `scripts/verify-packaging.ps1`；GUI 与 CLI 的 `ProductVersion=0.2.2+83e2ac451381f4433c0a294b81d05e7eef3ca299`、`FileVersion=0.2.2.0`，`outopen.exe --help` 退出码 0。
+4. 使用 Inno Setup 6.7.4 编译 `installer/OutOpen.iss` 成功（exit 0），生成 `dist/OutOpen-0.2.2-setup.exe`（2,630,911 字节，未代码签名）。在受限沙箱中做静默隔离安装烟测：所有 `[Files]` 文件均成功解包到临时目标目录，随后因沙箱禁止写入开始菜单快捷方式及 `HKCU\...\Uninstall` 注册表项（错误代码 5 / 0x80070005）触发安装器自动回滚，因此本环境未完成快捷方式、卸载注册表项的端到端安装/卸载验证；普通桌面环境仍需人工复核一次安装与卸载流程。

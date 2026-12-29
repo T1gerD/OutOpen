@@ -47,6 +47,11 @@ public sealed class GeneralSettings
     /// <summary>接收完成后自动打开（总开关）。关闭后只记录事件。</summary>
     public bool AutoOpenOnArrival { get; set; } = true;
 
+    /// <summary>
+    /// 微信/QQ 主进程启动后多少秒内不自动打开文件，避免登录后客户端同步历史附件时被成批误开；0 表示关闭保护。
+    /// </summary>
+    public int LoginCatchUpGuardSeconds { get; set; } = 180;
+
     /// <summary>随 Windows 启动。</summary>
     public bool StartWithWindows { get; set; }
 
