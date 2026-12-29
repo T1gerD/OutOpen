@@ -312,7 +312,7 @@ OutOpen 不是文件关联工具，不会改你的默认打开方式；监听目
 
 ```powershell
 dotnet build OutOpen.sln -c Release         # 全量构建
-dotnet test OutOpen.sln                     # 130 个单元测试
+dotnet test OutOpen.sln                     # 132 个单元测试
 dotnet publish src/OutOpen.App -c Release -r win-x64 --self-contained false -o publish/app
 dotnet publish src/OutOpen.Cli -c Release -r win-x64 --self-contained false -o publish/cli
 pwsh scripts/verify-packaging.ps1           # 校验 GUI/CLI 子系统与目录布局

@@ -328,3 +328,5 @@ dotnet run --project src/OutOpen.App
 2. 使用改名后的真实外部进程（临时 `QQ.exe`）对发布版 `OutOpen.Core.dll` 的 `SourceLaunchGuard(180s)` 做烟测：`REAL_PROCESS_PROBE_DETECTED=True`、`AFTER_WINDOW_RELEASED=True`、`ZERO_WINDOW_DISABLED=True`、`SOURCE_WITHOUT_SESSION_MARKERS_NOT_GUARDED=True`，退出码 0。
 3. 发布 GUI/CLI（win-x64、非自包含）并通过 `scripts/verify-packaging.ps1`；GUI 与 CLI 的 `ProductVersion=0.2.2+83e2ac451381f4433c0a294b81d05e7eef3ca299`、`FileVersion=0.2.2.0`，`outopen.exe --help` 退出码 0。
 4. 使用 Inno Setup 6.7.4 编译 `installer/OutOpen.iss` 成功（exit 0），生成 `dist/OutOpen-0.2.2-setup.exe`（2,630,911 字节，未代码签名）。在受限沙箱中做静默隔离安装烟测：所有 `[Files]` 文件均成功解包到临时目标目录，随后因沙箱禁止写入开始菜单快捷方式及 `HKCU\...\Uninstall` 注册表项（错误代码 5 / 0x80070005）触发安装器自动回滚，因此本环境未完成快捷方式、卸载注册表项的端到端安装/卸载验证；普通桌面环境仍需人工复核一次安装与卸载流程。
+
+**维护者审计复核（2026-12-29）**：在本机复跑 Release 测试 130/130 通过（InstanceChannel 在当前环境可正常建立命名管道，作者环境中的 1 项失败不可复现）。复核发现并修复两点：① installer/OutOpen.iss 丢失 UTF-8 BOM，Inno Setup 会把中文文案按 ANSI 解码（最小复现：无 BOM 的 AppName=附加选项测试 编译安装后卸载项显示为 ??????）；已恢复 BOM。② QQ/微信的 Electron/Chromium 子进程（--type=renderer/gpu-process/utility）与主进程同名且启动更晚，原实现把任一子进程启动时间都视为登录窗口起点，子进程按需重建会重新拉长 180 秒保护并误伤实时新文件；现只取同名进程中最早启动者（会话主进程）。新增两项测试（晚启动子进程不延长窗口、主进程仍保护），合计 132 项。

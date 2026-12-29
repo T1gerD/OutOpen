@@ -44,6 +44,25 @@ public class SourceLaunchGuardTests
     }
 
     [Fact]
+    public void Later_helper_process_does_not_extend_the_protection_window()
+    {
+        // 模拟 QQ.exe 主进程（10 分钟前启动）和同名 Electron 渲染子进程（刚按需重建）。
+        var now = DateTimeOffset.Now;
+        var guard = new SourceLaunchGuard(TimeSpan.FromMinutes(3), (_, _) => [now.AddMinutes(-10), now.AddSeconds(-1)]);
+
+        Assert.False(guard.IsCatchingUp(ChatApp("TestChat"), now));
+    }
+
+    [Fact]
+    public void Earliest_process_start_still_guards_when_helpers_are_also_present()
+    {
+        var now = DateTimeOffset.Now;
+        var guard = new SourceLaunchGuard(TimeSpan.FromMinutes(3), (_, _) => [now.AddSeconds(-40), now.AddSeconds(-5)]);
+
+        Assert.True(guard.IsCatchingUp(ChatApp("TestChat"), now));
+    }
+
+    [Fact]
     public void Disabled_window_never_guards_and_does_not_probe()
     {
         var now = DateTimeOffset.Now;

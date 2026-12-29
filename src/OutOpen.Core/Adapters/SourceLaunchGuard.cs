@@ -45,16 +45,17 @@ public sealed class SourceLaunchGuard
             return false;
         }
 
-        foreach (var startedAt in starts)
+        if (starts.Count == 0)
         {
-            var age = now - startedAt;
-            if (age >= -FutureClockTolerance && age <= Window)
-            {
-                return true;
-            }
+            return false;
         }
 
-        return false;
+        // QQ / 微信（Electron / Chromium 内核）的渲染、GPU、网络等子进程与主进程同名，
+        // 且会在使用过程中按需重建，启动时间晚于主进程。只认最早启动的那个（会话主进程），
+        // 否则子进程一重建就会把 180 秒保护窗口重新拉长，把真正的新文件也挡掉。
+        var earliest = starts.Min();
+        var age = now - earliest;
+        return age >= -FutureClockTolerance && age <= Window;
     }
 
     private static IReadOnlyList<DateTimeOffset> ReadProcessStartTimes(SourceAppDefinition app, DateTimeOffset now)
