@@ -1,4 +1,4 @@
-; OutOpen 安装脚本（Inno Setup 6）
+﻿; OutOpen 安装脚本（Inno Setup 6）
 ;
 ; 构建步骤：
 ;   dotnet publish src/OutOpen.App -c Release -r win-x64 --self-contained false -o publish/app
