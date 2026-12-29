@@ -40,7 +40,7 @@
 | --- | --- | --- |
 | 📂 | 来源应用接管 | 微信 PC、QQ NT 默认启用；百度网盘 / 阿里云盘 / 夸克 / 115 / 微云 / 坚果云 / OneDrive / 钉钉可在「来源应用」页启用并添加下载目录 |
 | 🔍 | 文件识别与校验 | 17 种扩展名 + MIME + 魔数签名；空文件、临时后缀、被占用、超大文件、签名不符都会被拦下 |
-| ⬇️ | 自动识别系统「下载」文件夹 | QQ 更新后把接收文件改存到系统下载目录？OutOpen 默认同时监听它；新增目录后自动补扫最近 30 分钟的文件 |
+| ⬇️ | 自动识别系统「下载」文件夹 | QQ 更新后把接收文件改存到系统下载目录？OutOpen 默认同时监听它；新增目录只开始监听，不自动补开已有文件；微信/QQ 启动或登录后的同步保护（默认 180 秒）内不自动打开落盘文件 |
 | 🖱️ | 右键「用 OutOpen 打开」 | 自己发出、不在监听目录里的本地文件，也可以在资源管理器右键交给 OutOpen 按规则打开（单实例转发） |
 | 🧹 | 重复事件去重 | 同一文件在时间窗口内只处理一次（默认 8 秒） |
 | ⚙️ | 打开规则 | 每种扩展名可设「外部默认程序 / 指定程序 / 不接管」，可加来源应用限定规则 |
@@ -83,7 +83,7 @@
 
 ### 方式一：安装包（推荐）
 
-1. 打开 [Releases](https://github.com/T1gerD/OutOpen/releases) 下载 `OutOpen-0.2.1-setup.exe`；
+1. 打开 [Releases](https://github.com/T1gerD/OutOpen/releases) 下载 `OutOpen-0.2.2-setup.exe`；
 2. 按安装向导完成安装，在「附加选项」页选择是否**创建桌面快捷方式**、是否**开机自动启动（静默运行在系统托盘）**；
 3. 启动 OutOpen，在「来源应用」里确认微信 / QQ 的监听目录，点「保存并应用」；
 4. 在微信里接收一个文件，落盘稳定后它会用系统默认程序打开，事件页会留下记录。
@@ -133,7 +133,9 @@ dotnet run --project src/OutOpen.Cli -- status # 命令行诊断
 
 **QQ 单击文件弹出腾讯文档？** 0.2.1 起，OutOpen 会盯着 QQEX 的腾讯文档预览窗口：窗口标题是 `xxx.docx` 这种文件名时，按文件名找到本地同名文件，命中规则就关掉预览窗口并交给系统默认程序/指定查看器打开，不再用腾讯文档。右键菜单、`outopen open <文件>` 仍可用于打开任意位置的本地文件；可在「设置 → 拦截 QQ 单击文件弹出的腾讯文档预览窗」关掉。
 
-**QQ 的下载目录**：2026 年的 QQ NT 更新后把接收文件放到了系统「下载」文件夹（`%USERPROFILE%\Downloads`）。OutOpen 现在默认让 QQ 同时监听「系统下载」与旧版 QQ 数据目录，两者任一都可关闭；升级到 0.2.0 时旧配置会自动迁移开启。保存来源设置时如果新增了监听目录，会自动补扫该目录最近 30 分钟的候选文件，所以刚升级完也能把之前收到但没被接管的文件补打开。
+**QQ 的下载目录**：2026 年的 QQ NT 更新后把接收文件放到了系统「下载」文件夹（`%USERPROFILE%\Downloads`）。OutOpen 现在默认让 QQ 同时监听「系统下载」与旧版 QQ 数据目录，两者任一都可关闭；升级到 0.2.0 时旧配置会自动迁移开启。保存来源设置时新增监听目录只会开始监听，不会自动补开目录里已有的文件；需要补开时请显式执行 `outopen scan [分钟]`。
+
+**登录后为什么没有立刻自动打开文件？** 微信/QQ 登录时会把离线期间收到、但尚未下载到本机的附件补下载到监听目录，这些文件的写入时间就是本次登录时间。0.2.2 起，`OutOpen` 会在微信/QQ 会话主进程启动后的保护窗口内跳过文件夹落盘自动打开（默认 180 秒），避免把历史积压误当成实时新文件；QQ 的在线预览窗口拦截也会在保护窗口内让行。保护窗口结束后新落盘的文件照常自动打开；手动右键、`outopen open` 与 `outopen scan` 不受影响。可在「设置 → 启动同步保护（秒）」调整，或先退出 `OutOpen`，再修改 `%LOCALAPPDATA%\OutOpen\config.json` 的 `settings.loginCatchUpGuardSeconds`（范围 0–600；`0` 关闭保护，默认 `180`）。若补下载持续更久，可调大该值。
 
 > 微信 4.x / QQ 不同版本的缓存布局会变化。OutOpen 会列出内置候选路径，但**以你机器上的实际目录为准**；找不到时在 `%LOCALAPPDATA%\OutOpen\config.json` 的 `sources.<id>.extraFolders` 里补一条即可。
 
@@ -206,7 +208,7 @@ flowchart LR
 | `Adapters/FolderWatchAdapter` | 监听来源目录，处理创建/重命名与落盘稳定性 |
 | `Hosting/OutOpenHost` | 组合根：配置、适配器、事件、结果与日志生命周期 |
 
-配置写入 `%LOCALAPPDATA%\OutOpen\config.json`，查看器推荐库写入 `%LOCALAPPDATA%\OutOpen\viewer-catalog.json`；损坏的配置会被备份为 `config.invalid-*.json` 并回退默认值，配置写入使用临时文件替换。
+配置写入 `%LOCALAPPDATA%\OutOpen\config.json`，查看器推荐库写入 `%LOCALAPPDATA%\OutOpen\viewer-catalog.json`；损坏的配置会被备份为 `config.invalid-*.json` 并回退默认值，配置写入使用临时文件替换。`settings.loginCatchUpGuardSeconds` 控制微信/QQ 启动或登录同步保护窗口（默认 `180` 秒，允许 `0–600`，`0` 为关闭）。
 
 ## 安全与隐私
 
@@ -280,7 +282,7 @@ OutOpen 按当前用户安装（`%LOCALAPPDATA%\Programs\OutOpen`），不需要
 <details>
 <summary><b>QQ 更新后文件下到「下载」文件夹了，为什么之前不接管？</b></summary>
 
-旧版本只监听 QQ 自己的数据目录（`Documents\Tencent Files\...\nt_data\File`）。0.2.0 起，QQ 默认额外监听系统「下载」文件夹（`%USERPROFILE%\Downloads`，通过 Windows 已知文件夹 API 取得，改了位置也能跟上）；升级时旧配置会自动迁移，保存来源设置时新增的目录会补扫最近 30 分钟的文件。若 QQ 还设置了别的自定义目录，在「来源应用 → QQ」点「+ 添加下载目录」补上，或直接对文件用右键「用 OutOpen 打开」。
+旧版本只监听 QQ 自己的数据目录（`Documents\Tencent Files\...\nt_data\File`）。0.2.0 起，QQ 默认额外监听系统「下载」文件夹（`%USERPROFILE%\Downloads`，通过 Windows 已知文件夹 API 取得，改了位置也能跟上）；升级时旧配置会自动迁移。新增监听目录不会自动补开已有文件；若 QQ 还设置了别的自定义目录，在「来源应用 → QQ」点「+ 添加下载目录」补上，或直接对文件用右键「用 OutOpen 打开」。微信/QQ 启动后的登录同步保护默认 180 秒，可用配置 `settings.loginCatchUpGuardSeconds` 调整（`0` 关闭）。
 </details>
 
 <details>
@@ -310,11 +312,11 @@ OutOpen 不是文件关联工具，不会改你的默认打开方式；监听目
 
 ```powershell
 dotnet build OutOpen.sln -c Release         # 全量构建
-dotnet test OutOpen.sln                     # 76 个单元测试
+dotnet test OutOpen.sln                     # 132 个单元测试
 dotnet publish src/OutOpen.App -c Release -r win-x64 --self-contained false -o publish/app
 dotnet publish src/OutOpen.Cli -c Release -r win-x64 --self-contained false -o publish/cli
 pwsh scripts/verify-packaging.ps1           # 校验 GUI/CLI 子系统与目录布局
-iscc installer/OutOpen.iss                  # 生成 dist/OutOpen-0.2.1-setup.exe（Inno Setup 6）
+iscc installer/OutOpen.iss                  # 生成 dist/OutOpen-0.2.2-setup.exe（Inno Setup 6）
 ```
 
 > 不要用 `dotnet run --project src/OutOpen.App` 当日常启动方式：它会把 GUI 挂成终端的子进程，终端本身也带控制台窗口。`scripts/run-app.ps1` 在构建后用 `Start-Process` 独立启动 exe。

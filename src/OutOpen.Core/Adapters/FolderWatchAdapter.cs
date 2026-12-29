@@ -28,6 +28,7 @@ public sealed class FolderWatchAdapter : IDisposable
     private readonly SourceSettings? _settings;
     private readonly FileValidationService _validator;
     private readonly IAppLog? _log;
+    private readonly SourceLaunchGuard? _launchGuard;
     private readonly double _stabilitySeconds;
     private readonly List<FileSystemWatcher> _watchers = [];
     private readonly ConcurrentDictionary<string, byte> _pending = new(StringComparer.OrdinalIgnoreCase);
@@ -39,13 +40,15 @@ public sealed class FolderWatchAdapter : IDisposable
         SourceSettings? settings,
         FileValidationService validator,
         double stabilitySeconds = 2.0,
-        IAppLog? log = null)
+        IAppLog? log = null,
+        SourceLaunchGuard? launchGuard = null)
     {
         _app = app;
         _settings = settings;
         _validator = validator;
         _stabilitySeconds = Math.Clamp(stabilitySeconds, 0.2, 60);
         _log = log;
+        _launchGuard = launchGuard;
         WatchedFolders = [];
     }
 
@@ -110,6 +113,10 @@ public sealed class FolderWatchAdapter : IDisposable
 
             State = _watchers.Count > 0 ? AdapterState.Running : AdapterState.Unavailable;
             _log?.Info($"适配器 {_app.DisplayName} 已启动，监听 {_watchers.Count} 个目录", "adapter");
+            if (_launchGuard is { Window.TotalSeconds: > 0 } && _app.SessionProcessNames is { Count: > 0 })
+            {
+                _log?.Info($"来源应用启动同步保护已启用：{_app.DisplayName} 启动后 {_launchGuard.Window.TotalSeconds:0} 秒内跳过自动打开", "adapter");
+            }
         }
     }
 
@@ -182,6 +189,14 @@ public sealed class FolderWatchAdapter : IDisposable
                 if (snapshot is null || State != AdapterState.Running)
                 {
                     _log?.Warn($"文件未稳定或已消失，放弃处理：{PathMasker.MaskPath(filePath)}", "adapter");
+                    return;
+                }
+
+                if (_launchGuard?.IsCatchingUp(_app, DateTimeOffset.Now) == true)
+                {
+                    _log?.Info(
+                        $"跳过启动/登录同步期间的文件：{PathMasker.MaskPath(filePath)}（启动后 {_launchGuard.Window.TotalSeconds:0} 秒保护窗内）",
+                        "adapter");
                     return;
                 }
 

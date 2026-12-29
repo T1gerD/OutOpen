@@ -33,6 +33,7 @@ public class ConfigStoreTests
         var config = store.LoadOrCreate();
         config.Paused = true;
         config.Settings.DedupeWindowSeconds = 30;
+        config.Settings.LoginCatchUpGuardSeconds = 90;
         config.Sources["wechat"].Enabled = false;
 
         store.Save(config);
@@ -41,6 +42,7 @@ public class ConfigStoreTests
 
         Assert.True(reloaded.Paused);
         Assert.Equal(30, reloaded.Settings.DedupeWindowSeconds);
+        Assert.Equal(90, reloaded.Settings.LoginCatchUpGuardSeconds);
         Assert.False(reloaded.Sources["wechat"].Enabled);
     }
 
@@ -85,6 +87,7 @@ public class ConfigStoreTests
         config.Settings.MaxArchiveSizeMb = -3;
         config.Settings.DedupeWindowSeconds = -5;
         config.Settings.StabilitySeconds = 600;
+        config.Settings.LoginCatchUpGuardSeconds = 9999;
 
         store.Save(config);
         var reloaded = new ConfigStore(dir.Path).LoadOrCreate();
@@ -93,6 +96,39 @@ public class ConfigStoreTests
         Assert.Equal(0, reloaded.Settings.MaxArchiveSizeMb);
         Assert.Equal(0, reloaded.Settings.DedupeWindowSeconds);
         Assert.Equal(60, reloaded.Settings.StabilitySeconds);
+        Assert.Equal(600, reloaded.Settings.LoginCatchUpGuardSeconds);
+    }
+
+    [Fact]
+    public void Old_config_without_login_guard_uses_safe_default()
+    {
+        using var dir = new TempDir();
+        var store = new ConfigStore(dir.Path);
+        var defaults = ConfigDefaults.Create();
+        var json = JsonSerializer.Serialize(defaults, new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+        });
+        var node = JsonNode.Parse(json)!.AsObject();
+        Assert.True(node["settings"]!.AsObject().Remove("loginCatchUpGuardSeconds"));
+        File.WriteAllText(store.ConfigPath, node.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+
+        var loaded = store.LoadOrCreate();
+
+        Assert.Equal(180, loaded.Settings.LoginCatchUpGuardSeconds);
+    }
+
+    [Fact]
+    public void Negative_login_guard_is_clamped_to_disabled()
+    {
+        using var dir = new TempDir();
+        var store = new ConfigStore(dir.Path);
+        var config = store.LoadOrCreate();
+        config.Settings.LoginCatchUpGuardSeconds = -1;
+
+        store.Save(config);
+
+        Assert.Equal(0, new ConfigStore(dir.Path).LoadOrCreate().Settings.LoginCatchUpGuardSeconds);
     }
 
     [Fact]

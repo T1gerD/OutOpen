@@ -11,6 +11,7 @@ namespace OutOpen.Core.Catalog;
 /// <param name="EnabledByDefault">默认是否开启接管。</param>
 /// <param name="VerificationStatus">本机/文档验证状态。</param>
 /// <param name="WatchesSystemDownloads">是否监听 Windows 的系统「下载」文件夹（新版 QQ / Telegram 默认保存位置）。</param>
+/// <param name="SessionProcessNames">仅代表一次用户会话的主进程名；用于识别启动/登录后的同步窗口，不包含预览、子进程等辅助进程。</param>
 public sealed record SourceAppDefinition(
     string Id,
     string DisplayName,
@@ -21,7 +22,8 @@ public sealed record SourceAppDefinition(
     string Notes,
     bool EnabledByDefault,
     string VerificationStatus,
-    bool WatchesSystemDownloads = false);
+    bool WatchesSystemDownloads = false,
+    IReadOnlyList<string>? SessionProcessNames = null);
 
 /// <summary>目标应用清单（与产品计划书 2.2 对应）。</summary>
 public static class SourceApps
@@ -40,7 +42,8 @@ public static class SourceApps
             ["\\Temp\\", "\\Cache\\", "\\Thumb\\", "\\Image\\"],
             "监听微信接收文件目录；文件落盘并稳定后交给外部程序。不修改微信本体，不注入进程。",
             true,
-            "本机已验证目录结构（WeChat Files\\<wxid>\\FileStorage\\File），点击级拦截未验证"),
+            "本机已验证目录结构（WeChat Files\\<wxid>\\FileStorage\\File），点击级拦截未验证",
+            SessionProcessNames: ["WeChat", "Weixin"]),
 
         new(
             "qq",
@@ -55,7 +58,8 @@ public static class SourceApps
             "监听 QQ NT 文件缓存目录，以及新版 QQ 默认保存文件的系统「下载」文件夹；可在来源页关闭或追加目录。",
             true,
             "本机已验证 nt_qq\\nt_data\\File 目录存在；新版 QQ 把接收文件保存到系统「下载」文件夹（2026-12-26 反馈）",
-            true),
+            true,
+            SessionProcessNames: ["QQ", "QQNT"]),
 
         new(
             "dingtalk",
